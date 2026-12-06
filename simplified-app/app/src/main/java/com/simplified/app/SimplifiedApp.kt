@@ -20,6 +20,12 @@ class SimplifiedApp : Application() {
     lateinit var sync: SyncEngine
         private set
 
+    /** Screen state that should survive the activity being rebuilt. */
+    val nav by lazy { com.simplified.app.ui.Nav() }
+    private var cal: com.simplified.app.ui.CalState? = null
+    fun calState(view: com.simplified.core.CalView): com.simplified.app.ui.CalState =
+        cal ?: com.simplified.app.ui.CalState(java.time.LocalDate.now(), view).also { cal = it }
+
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()

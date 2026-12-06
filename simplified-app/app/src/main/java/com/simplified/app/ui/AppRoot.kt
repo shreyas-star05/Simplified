@@ -128,8 +128,8 @@ private fun Main(app: SimplifiedApp, data: AppData, pendingShare: MutableState<S
     val store = app.store
     val t = LocalTones.current
     var today by remember { mutableStateOf(LocalDate.now()) }
-    val nav = remember { Nav() }
-    val cal = remember { CalState(LocalDate.now(), data.settings.defaultView) }
+    val nav = remember { app.nav }
+    val cal = remember { app.calState(data.settings.defaultView) }
     val snackHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var newList by remember { mutableStateOf(false) }

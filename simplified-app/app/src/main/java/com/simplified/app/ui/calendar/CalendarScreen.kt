@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -141,8 +142,9 @@ fun CalendarScreen(data: AppData, cal: CalState, today: LocalDate, actions: Acti
                     CalView.YEAR -> cal.selected.year.toString() to ""
                 }
                 Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { picking = true }.padding(vertical = 4.dp), verticalAlignment = Alignment.Bottom) {
-                    Title(big, size = 30)
-                    if (small.isNotEmpty()) Text(" $small", color = t.ink3, fontFamily = ui.wide, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(bottom = 2.dp))
+                    Title(big, Modifier.weight(1f, fill = false), size = if (big.length > 10) 25 else 30)
+                    if (small.isNotEmpty()) Text(" $small", color = t.ink3, fontFamily = ui.wide, fontWeight = FontWeight.Bold, fontSize = 20.sp,
+                        maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 2.dp))
                 }
                 TodayButton(today) { cal.jumpTo(today) }
                 IconBtn(Ic.Filter, "Filters", { cal.showFilters = !cal.showFilters }, tint = if (cal.showFilters || s.hiddenCategories.isNotEmpty()) t.accent else t.ink)
@@ -439,9 +441,9 @@ private fun WeekRowView(
                         drawText(layout, topLeft = Offset(left + 5.dp.toPx(), top + (barH - layout.size.height) / 2f))
                     }
                     for (dot in seg.dots) {
-                        val center = Offset(dot.x * cw, top + barH / 2f)
-                        drawCircle(t.bg, radius = 4.6.dp.toPx(), center = center)
-                        drawCircle(c, radius = 3.3.dp.toPx(), center = center)
+                        val center = Offset(dot.x * cw, top + 0.5.dp.toPx())
+                        drawCircle(t.bg, radius = 4.4.dp.toPx(), center = center)
+                        drawCircle(c, radius = 3.2.dp.toPx(), center = center)
                     }
                 }
             }
@@ -479,7 +481,7 @@ private fun DayCell(
                     Text(d.dayOfMonth.toString(), color = numberColor, fontSize = 13.sp, fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Bold, fontFamily = ui.wide)
                 }
                 if (info.goals.isNotEmpty()) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 4.dp).size(6.dp).background(t.ink, RoundedCornerShape(1.dp)))
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 5.dp).size(6.dp).rotate(45f).background(t.ink, RoundedCornerShape(1.dp)))
                 }
             }
             if (info.seasons.isNotEmpty()) {

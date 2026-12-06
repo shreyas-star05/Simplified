@@ -355,8 +355,8 @@ private fun DrawScope.drawColumns(t: Tones, start: LocalDate, today: LocalDate, 
         val x = i * dayPx - scrollX
         val info = index.day(d)
         val bg = when {
-            info.isHoliday -> t.holiday
-            info.onLeave -> t.leave
+            info.isHoliday -> t.holiday.copy(alpha = if (t.dark) 0.6f else 0.8f)
+            info.onLeave -> t.leave.copy(alpha = if (t.dark) 0.5f else 0.75f)
             d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY -> t.sunken.copy(alpha = if (t.dark) 0.5f else 0.55f)
             else -> null
         }
@@ -454,6 +454,7 @@ private fun DrawScope.drawBar(t: Tones, tm: TextMeasurer, b: TBar, left: Float, 
                     drawText(l, topLeft = Offset(x0, cy - l.size.height / 2f))
                 }
             } else labelRightOf(left + w, title)
+            var lastLabelEnd = Float.NEGATIVE_INFINITY
             for (dot in b.dots) {
                 val x = dot.x * dayPx - (b.x0 * dayPx - left)
                 drawCircle(t.bg, 5.dp.toPx(), Offset(x, top + h))
@@ -461,7 +462,11 @@ private fun DrawScope.drawBar(t: Tones, tm: TextMeasurer, b: TBar, left: Float, 
                 if (dayPx >= 22.dp.toPx() && dot.label.isNotEmpty()) {
                     val l = tm.measure(dot.label, TextStyle(color = t.ink2, fontSize = 9.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         constraints = Constraints(maxWidth = (dayPx * 2.5f).toInt().coerceAtLeast(1)))
-                    drawText(l, topLeft = Offset(x - l.size.width / 2f, top + h + 4.dp.toPx()))
+                    val lx = maxOf(x - l.size.width / 2f, lastLabelEnd + 4.dp.toPx())
+                    if (lx <= x + 2.dp.toPx()) {
+                        drawText(l, topLeft = Offset(lx, top + h + 4.dp.toPx()))
+                        lastLabelEnd = lx + l.size.width
+                    }
                 }
             }
         }

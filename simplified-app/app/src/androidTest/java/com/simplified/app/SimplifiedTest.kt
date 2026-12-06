@@ -115,7 +115,9 @@ class SimplifiedTest {
         rule.runOnUiThread { rule.activity.showDate(today.plusDays(9)) }
         rule.waitForIdle()
         shot("05-month-trip-day-$suffix")
-        tapText("Goa trip"); shot("06-editor-trip-$suffix")
+        tapText("Goa trip")
+        rule.waitUntil(8_000) { rule.onAllNodesWithText("Edit").fetchSemanticsNodes().isNotEmpty() }
+        shot("06-editor-trip-$suffix")
         back()
         tap("tab-timeline"); shot("07-timeline-$suffix")
         tap("seg-quarter"); shot("08-timeline-quarter-$suffix")

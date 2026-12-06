@@ -214,9 +214,9 @@ private fun WeekBlock(data: AppData, start: LocalDate, cal: CalState, today: Loc
                                 drawText(layout, topLeft = Offset(left + 5.dp.toPx(), top + (barH - layout.size.height) / 2))
                             }
                             for (dot in seg.dots) {
-                                val center = Offset(dot.x * cw, top + barH / 2)
-                                drawCircle(t.bg, 4.6.dp.toPx(), center)
-                                drawCircle(c, 3.3.dp.toPx(), center)
+                                val center = Offset(dot.x * cw, top + 0.5.dp.toPx())
+                                drawCircle(t.bg, 4.4.dp.toPx(), center)
+                                drawCircle(c, 3.2.dp.toPx(), center)
                             }
                         }
                     }
