@@ -3,6 +3,9 @@ name: Build and test
 on:
   push:
     branches: [ main, 'r*' ]
+    paths-ignore:
+      - 'simplified-app/**'
+      - '.github/workflows/simplified.yml'
   workflow_dispatch:
 
 permissions:

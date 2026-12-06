@@ -1,0 +1,27 @@
+# Simplified
+
+A calendar for Android, built around how Shreyas plans: multi-day plans as one outlined line with
+dots for key moments, leave as a light tint, holidays and seasons as layers, lists whose dated tasks
+land on the calendar, and a light Gantt-style timeline. It links with Claude through a private
+"Simplified" calendar on the phone. No internet permission; data is encrypted on the phone.
+
+## Install
+Open **Releases**, pick the newest "Simplified build", download `Simplified.apk` on the phone and open it.
+Every build is signed with the same key (`signing/`), so updates install over the old version and keep your data.
+
+## What's in the code
+- `core/` plain Kotlin, tested on any JVM: data model, repeats and RRULEs, month/week/timeline layouts,
+  phone-calendar sync planning, export with masking, import codes, reminders planning, holidays.
+- `app/` the Android app (Kotlin, Jetpack Compose): screens, encrypted store, phone-calendar sync,
+  reminders, app lock.
+- `ci/emulator.sh` on-device tests: screenshots of every screen in light, dark and other looks, the
+  Claude link in both directions on a real calendar provider, and a real reminder.
+
+## Build
+`./gradlew :core:test :app:assembleRelease`
+
+## Signing
+The key in `signing/` is a convenience key: anyone with this repo could sign an APK as Simplified, so
+only install Simplified from this repo's Releases. To switch to a private key, add the secrets
+`SIMPLIFIED_KEYSTORE_B64` and `SIMPLIFIED_KEYSTORE_PASSWORD` and pass them in the workflow (a key change
+means one reinstall: back up first, then restore).

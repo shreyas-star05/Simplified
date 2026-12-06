@@ -1,0 +1,47 @@
+package com.simplified.app
+
+import android.app.Application
+import com.simplified.app.data.Store
+import com.simplified.app.reminders.ReminderScheduler
+import com.simplified.app.sync.CalendarChangeJob
+import com.simplified.app.sync.SyncEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+class SimplifiedApp : Application() {
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    lateinit var store: Store
+        private set
+    lateinit var sync: SyncEngine
+        private set
+
+    @OptIn(FlowPreview::class)
+    override fun onCreate() {
+        super.onCreate()
+        store = Store(this, appScope)
+        sync = SyncEngine(this, store, appScope)
+        ReminderScheduler.ensureChannel(this)
+        store.load()
+        appScope.launch {
+            store.loaded.first { it }
+            ReminderScheduler.reschedule(this@SimplifiedApp, store.data.value)
+            if (store.data.value.settings.phoneLink) {
+                CalendarChangeJob.schedule(this@SimplifiedApp)
+                sync.requestSync("app start", 400)
+            }
+        }
+        // Push app changes to the phone calendar shortly after they happen.
+        appScope.launch {
+            store.localChanges.debounce(900).collect { sync.requestSync("change in app", 0) }
+        }
+        // Re-plan reminders after any change, from the app or from the phone.
+        appScope.launch {
+            store.anyChanges.debounce(1200).collect { ReminderScheduler.reschedule(this@SimplifiedApp, store.data.value) }
+        }
+    }
+}
