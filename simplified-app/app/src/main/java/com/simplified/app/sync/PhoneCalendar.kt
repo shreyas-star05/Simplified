@@ -138,8 +138,8 @@ object PhoneCalendar {
         cr.update(asAdapter(ContentUris.withAppendedId(Events.CONTENT_URI, eventId)), ContentValues().apply { put(Events.HAS_ALARM, 0) }, null, null)
     }
 
-    private fun values(calendarId: Long, itemId: String, r: RowValues, hash: String): ContentValues = ContentValues().apply {
-        put(Events.CALENDAR_ID, calendarId)
+    private fun values(calendarId: Long?, itemId: String, r: RowValues, hash: String): ContentValues = ContentValues().apply {
+        if (calendarId != null) put(Events.CALENDAR_ID, calendarId)
         put(Events.TITLE, r.title)
         put(Events.DESCRIPTION, r.description)
         put(Events.DTSTART, r.dtStart)
@@ -165,7 +165,7 @@ object PhoneCalendar {
     }
 
     fun update(cr: ContentResolver, calendarId: Long, eventId: Long, itemId: String, r: RowValues, hash: String): Boolean =
-        cr.update(asAdapter(ContentUris.withAppendedId(Events.CONTENT_URI, eventId)), values(calendarId, itemId, r, hash), null, null) > 0
+        cr.update(asAdapter(ContentUris.withAppendedId(Events.CONTENT_URI, eventId)), values(null, itemId, r, hash), null, null) > 0
 
     fun markClean(cr: ContentResolver, eventId: Long, itemId: String) {
         val v = ContentValues().apply {

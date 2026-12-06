@@ -30,13 +30,20 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Logic checks and release APK
         run: |
           chmod +x gradlew
           mkdir -p ../ci-out
           set -o pipefail
-          ./gradlew :core:test :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee ../ci-out/build-log.txt
+          for i in 1 2 3; do
+            if ./gradlew :core:test :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee ../ci-out/build-log.txt; then exit 0; fi
+            if ! grep -q "429\|Could not GET\|Could not resolve" ../ci-out/build-log.txt; then exit 1; fi
+            echo "Download trouble (attempt $i); retrying in 60 s"; sleep 60
+          done
+          exit 1
 
       - name: Name the APK
         run: |
@@ -73,6 +80,7 @@ jobs:
           files: Simplified.apk
 
   emulator:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -82,6 +90,17 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Build the app and test APKs first (retries flaky downloads)
+        working-directory: simplified-app
+        run: |
+          chmod +x gradlew
+          for i in 1 2 3; do
+            ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon && exit 0
+            echo "Attempt $i failed; retrying in 60 s"; sleep 60
+          done
+          exit 1
       - name: Free disk space for the emulator
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/share/boost || true
