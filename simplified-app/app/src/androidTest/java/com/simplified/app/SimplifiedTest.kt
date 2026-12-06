@@ -65,6 +65,7 @@ class SimplifiedTest {
         AppLock.autoPrompt = false
         runBlocking { app.store.loaded.first { it } }
         rule.runOnUiThread {
+            app.freshStart(com.simplified.core.CalView.MONTH)
             val sample = Samples.data(today)
             app.store.update { sample.copy(settings = sample.settings.copy(theme = ThemeMode.LIGHT, onboarded = true, phoneLink = false)) }
         }

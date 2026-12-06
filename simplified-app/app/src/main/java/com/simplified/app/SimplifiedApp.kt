@@ -26,6 +26,17 @@ class SimplifiedApp : Application() {
     fun calState(view: com.simplified.core.CalView): com.simplified.app.ui.CalState =
         cal ?: com.simplified.app.ui.CalState(java.time.LocalDate.now(), view).also { cal = it }
 
+    /** A new launch (not a rebuild of the same screen) starts on today's calendar. */
+    fun freshStart(view: com.simplified.core.CalView) {
+        nav.stack.clear()
+        nav.tab = com.simplified.app.ui.Tab.CALENDAR
+        cal?.let {
+            it.view = view
+            it.showFilters = false
+            it.jumpTo(java.time.LocalDate.now())
+        }
+    }
+
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()

@@ -22,6 +22,7 @@ class MainActivity : FragmentActivity() {
         val app = application as SimplifiedApp
         // Small encrypted file: reading it first means the lock screen (if on) shows before anything else.
         app.store.loadBlocking()
+        if (savedInstanceState == null) app.freshStart(app.store.data.value.settings.defaultView)
         AppLock.onStart(app.store.data.value.settings.appLock)
         setContent { AppRoot(app, pendingShare, pendingDate) }
     }
