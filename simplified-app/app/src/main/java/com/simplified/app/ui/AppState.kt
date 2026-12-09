@@ -36,6 +36,9 @@ sealed interface Overlay {
     data object RemindersPage : Overlay
     data object Privacy : Overlay
     data object About : Overlay
+    /** The Friday review of the week starting on [weekStart]. */
+    data class Review(val weekStart: LocalDate) : Overlay
+    data object WidgetPage : Overlay
 }
 
 class Nav {

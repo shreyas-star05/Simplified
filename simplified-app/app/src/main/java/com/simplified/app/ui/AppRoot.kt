@@ -95,7 +95,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 @Composable
-fun AppRoot(app: SimplifiedApp, pendingShare: MutableState<String?>, pendingDate: MutableState<LocalDate?>) {
+fun AppRoot(app: SimplifiedApp, pendingShare: MutableState<String?>, pendingDate: MutableState<LocalDate?>, pendingToday: MutableState<LocalDate?>) {
     val store = app.store
     val data by store.data.collectAsState()
     val loaded by store.loaded.collectAsState()
@@ -117,7 +117,7 @@ fun AppRoot(app: SimplifiedApp, pendingShare: MutableState<String?>, pendingDate
                         LockScreen(AppLock.message) { activity?.let { AppLock.prompt(it) } }
                     }
                     !data.settings.onboarded -> Onboarding(app)
-                    else -> Main(app, data, pendingShare, pendingDate)
+                    else -> Main(app, data, pendingShare, pendingDate, pendingToday)
                 }
             }
         }
@@ -125,7 +125,7 @@ fun AppRoot(app: SimplifiedApp, pendingShare: MutableState<String?>, pendingDate
 }
 
 @Composable
-private fun Main(app: SimplifiedApp, data: AppData, pendingShare: MutableState<String?>, pendingDate: MutableState<LocalDate?>) {
+private fun Main(app: SimplifiedApp, data: AppData, pendingShare: MutableState<String?>, pendingDate: MutableState<LocalDate?>, pendingToday: MutableState<LocalDate?>) {
     val store = app.store
     val t = LocalTones.current
     var today by remember { mutableStateOf(LocalDate.now()) }
@@ -199,6 +199,13 @@ private fun Main(app: SimplifiedApp, data: AppData, pendingShare: MutableState<S
         nav.tab = Tab.CALENDAR
         cal.jumpTo(d)
     }
+    LaunchedEffect(pendingToday.value) {
+        val d = pendingToday.value ?: return@LaunchedEffect
+        pendingToday.value = null
+        nav.stack.clear()
+        nav.tab = Tab.TODAY
+        app.today.selected = d
+    }
 
     BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
     val home = if (data.settings.startScreen == com.simplified.core.StartScreen.TODAY) Tab.TODAY else Tab.CALENDAR
@@ -266,6 +273,8 @@ private fun OverlayContent(o: Overlay, app: SimplifiedApp, data: AppData, today:
         Overlay.RemindersPage -> RemindersPage(data, actions)
         Overlay.Privacy -> PrivacyPage(data, actions)
         Overlay.About -> AboutPage(actions)
+        is Overlay.Review -> com.simplified.app.ui.today.ReviewScreen(o.weekStart, data, today, actions)
+        Overlay.WidgetPage -> com.simplified.app.ui.more.WidgetPage(data, actions)
     }
 }
 

@@ -2,8 +2,10 @@
 
 A calendar for Android, built around how Shreyas plans: multi-day plans as one outlined line with
 dots for key moments, leave as a light tint, holidays and seasons as layers, lists whose dated tasks
-land on the calendar, and a light Gantt-style timeline. It links with Claude through a private
-"Simplified" calendar on the phone. No internet permission; data is encrypted on the phone.
+land on the calendar, and a light Gantt-style timeline. It opens on Today: a greeting, the day's one
+focus, pebbles that fill as tasks get done (green near the end), and a Friday review of the week to
+send to Claude. A home-screen widget shows today's tasks with tick boxes. It links with Claude through
+a private "Simplified" calendar on the phone. No internet permission; data is encrypted on the phone.
 
 ## Install
 Open **Releases**, pick the newest "Simplified build", download `Simplified.apk` on the phone and open it.
@@ -13,9 +15,10 @@ Every build is signed with the same key (`signing/`), so updates install over th
 - `core/` plain Kotlin, tested on any JVM: data model, repeats and RRULEs, month/week/timeline layouts,
   phone-calendar sync planning, export with masking, import codes, reminders planning, holidays.
 - `app/` the Android app (Kotlin, Jetpack Compose): screens, encrypted store, phone-calendar sync,
-  reminders, app lock.
+  reminders, app lock, the Today widget (`widget/`).
 - `ci/emulator.sh` on-device tests: screenshots of every screen in light, dark and other looks, the
-  Claude link in both directions on a real calendar provider, and a real reminder.
+  Claude link in both directions on a real calendar provider (including a focus set by Claude), the
+  widget drawn and ticked through its real intent, and a real reminder.
 
 ## Build
 `./gradlew :core:test :app:assembleRelease`

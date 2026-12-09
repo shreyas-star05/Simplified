@@ -5,6 +5,7 @@ import android.util.Log
 import com.simplified.core.AppData
 import com.simplified.core.Category
 import com.simplified.core.Codec
+import com.simplified.core.DayFocus
 import com.simplified.core.Defaults
 import com.simplified.core.Holidays
 import com.simplified.core.ImportBundle
@@ -14,6 +15,7 @@ import com.simplified.core.LayerEntry
 import com.simplified.core.ListTask
 import com.simplified.core.Mask
 import com.simplified.core.Masker
+import com.simplified.core.Ops
 import com.simplified.core.Settings
 import com.simplified.core.TaskList
 import com.simplified.core.Today
@@ -144,15 +146,10 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    fun toggleDone(itemId: String, day: LocalDate) {
-        update { d ->
-            d.copy(items = d.items.map { it ->
-                if (it.id != itemId) it
-                else if (it.repeat.isRepeating) it.copy(doneOn = if (day in it.doneOn) it.doneOn - day else it.doneOn + day, updatedAt = System.currentTimeMillis())
-                else it.copy(done = !it.done, updatedAt = System.currentTimeMillis())
-            })
-        }
-    }
+    fun toggleDone(itemId: String, day: LocalDate) = update { d -> Ops.toggleItem(d, itemId, day, System.currentTimeMillis()) }
+
+    /** Sets a task done or not by its key ("i/<id>" or "l/<list>/<task>"), as the widget and the focus card do. */
+    fun setDone(key: String, day: LocalDate, done: Boolean) = update { d -> Ops.setDoneByKey(d, key, day, done, System.currentTimeMillis()) }
 
     fun duplicate(item: Item): Item {
         val copy = item.copy(id = Defaults.newId(), title = item.title, createdAt = 0, sync = com.simplified.core.SyncMeta(), done = false, doneOn = emptySet(),
@@ -190,9 +187,7 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
         d.copy(lists = d.lists.map { l -> if (l.id != listId) l else l.copy(tasks = l.tasks.filter { it.id != taskId }) })
     }
 
-    fun toggleTask(listId: String, taskId: String) = update { d ->
-        d.copy(lists = d.lists.map { l -> if (l.id != listId) l else l.copy(tasks = l.tasks.map { if (it.id == taskId) it.copy(done = !it.done) else it }) })
-    }
+    fun toggleTask(listId: String, taskId: String) = update { d -> Ops.toggleTask(d, listId, taskId, System.currentTimeMillis()) }
 
     // ------------------------------------------------------------------ layers, categories, masks, settings
 
@@ -247,15 +242,32 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     /** Puts items and lists back the way they were (undo for "Move all to today"). */
     fun restoreItemsAndLists(before: AppData) = update { d -> d.copy(items = before.items, lists = before.lists) }
 
+    /** Sets or (with null) clears a day's focus. */
+    fun setFocus(day: LocalDate, focus: DayFocus?) = update { d -> Today.withFocus(d, day, focus) }
+
+    fun setFocusDone(day: LocalDate, done: Boolean) = update { d -> Today.setFocusDone(d, day, done, System.currentTimeMillis()) }
+
+    /** Turns a focus in your own words into a high-priority task on that day, linked to the focus. */
+    fun focusAsTask(day: LocalDate): Item? {
+        val f = _data.value.focus[day] ?: return null
+        val now = System.currentTimeMillis()
+        val task = newItem(day, ItemType.TASK).copy(title = f.text, priority = com.simplified.core.Priority.HIGH, createdAt = now, updatedAt = now)
+        update { d -> Today.focusAsTask(d, day, task) }
+        return task
+    }
+
     // ------------------------------------------------------------------ bulk
 
-    fun importBundle(b: ImportBundle) {
+    /** Adds what a code brought, leaving out the items in [skipped] (already in the calendar). */
+    fun importBundle(b: ImportBundle, skipped: Set<String> = emptySet()) {
         val now = System.currentTimeMillis()
+        val kept = b.items.filter { it.id !in skipped }
         update { d ->
             d.copy(
-                items = d.items + b.items.map { it.copy(createdAt = now, updatedAt = now) },
+                items = d.items + kept.map { it.copy(createdAt = now, updatedAt = now) },
                 lists = d.lists + b.lists,
                 layers = d.layers + b.layers,
+                focus = d.focus + com.simplified.core.ImportCode.resolveFocus(b, kept.map { it.id }.toSet(), d),
             )
         }
     }

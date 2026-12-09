@@ -22,6 +22,10 @@ import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
@@ -114,4 +118,8 @@ object Ic {
     val Drag = Icons.Rounded.DragIndicator
     val Collapse = Icons.Rounded.UnfoldLess
     val Expand = Icons.Rounded.UnfoldMore
+    val Focus = Icons.Outlined.TrackChanges
+    val Review = Icons.Outlined.Insights
+    val Widget = Icons.Outlined.Widgets
+    val Person = Icons.Outlined.Person
 }

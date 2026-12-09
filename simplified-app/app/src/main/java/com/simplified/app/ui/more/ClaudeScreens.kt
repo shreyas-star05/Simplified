@@ -99,11 +99,12 @@ On my phone: create the event in the calendar named "Simplified" (find its id by
   dot: YYYY-MM-DD HH:MM Label   (one line per key moment on a multi-day plan)
   tentative: yes
   priority: high   (or medium / low; for tasks)
+  focus: yes   (makes it that day's one focus, shown at the top of Today)
   from: Claude
 Multi-day plans: an all-day event across the days, or one timed event from the start time to the end time.
 On a computer: give me a Simplified code to paste into the app instead:
 ```simplified
-{"v":1,"items":[{"title":"...","date":"YYYY-MM-DD","time":"HH:MM","end":"YYYY-MM-DD","endTime":"HH:MM","category":"work","type":"task","priority":"high","repeat":"weekly","dots":[{"date":"YYYY-MM-DD","time":"HH:MM","label":"..."}],"remind":[15]}],"lists":[{"title":"...","category":"family","tasks":[{"text":"...","section":"...","due":"YYYY-MM-DD"}]}]}
+{"v":1,"items":[{"title":"...","date":"YYYY-MM-DD","time":"HH:MM","end":"YYYY-MM-DD","endTime":"HH:MM","category":"work","type":"task","priority":"high","focus":true,"repeat":"weekly","dots":[{"date":"YYYY-MM-DD","time":"HH:MM","label":"..."}],"remind":[15]}],"lists":[{"title":"...","category":"family","tasks":[{"text":"...","section":"...","due":"YYYY-MM-DD"}]}],"focus":[{"date":"YYYY-MM-DD","text":"The one thing that matters that day"}]}
 ```
 """.trim()
 }
@@ -315,10 +316,19 @@ fun ImportScreen(initial: String, data: AppData, actions: Actions) {
                 SectionTitle("Layers · ${b.layers.size}")
                 Panel { b.layers.forEach { l -> Text("${l.title} · ${Dates.shortDay(l.date)}", color = t.ink, modifier = Modifier.padding(vertical = 4.dp)) } }
             }
-            val count = b.items.count { it.id !in skipped } + b.lists.size + b.layers.size
+            if (b.focus.isNotEmpty()) {
+                SectionTitle("Focus · ${b.focus.size}")
+                Panel {
+                    b.focus.entries.sortedBy { it.key }.forEach { (d, f) ->
+                        val replaces = data.focus[d]?.let { old -> " (replaces \"${old.text}\")" } ?: ""
+                        Text("${Dates.shortDay(d)}: ${f.text}$replaces", color = t.ink, modifier = Modifier.padding(vertical = 4.dp))
+                    }
+                }
+            }
+            val count = b.items.count { it.id !in skipped } + b.lists.size + b.layers.size + b.focus.size
             Spacer(Modifier.height(16.dp))
             PillButton(if (count == 0) "Nothing to add" else "Add $count to Simplified", {
-                store.importBundle(b.copy(items = b.items.filter { it.id !in skipped }))
+                store.importBundle(b, skipped)
                 actions.back()
                 actions.snack("Added $count from Claude")
             }, enabled = count > 0, icon = Ic.Add)

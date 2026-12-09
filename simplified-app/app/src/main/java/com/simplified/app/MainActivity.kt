@@ -14,6 +14,7 @@ import java.time.LocalDate
 class MainActivity : FragmentActivity() {
     private val pendingShare = mutableStateOf<String?>(null)
     private val pendingDate = mutableStateOf<LocalDate?>(null)
+    private val pendingToday = mutableStateOf<LocalDate?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -24,7 +25,7 @@ class MainActivity : FragmentActivity() {
         app.store.loadBlocking()
         if (savedInstanceState == null) app.freshStart(app.store.data.value.settings.defaultView)
         AppLock.onStart(app.store.data.value.settings.appLock)
-        setContent { AppRoot(app, pendingShare, pendingDate) }
+        setContent { AppRoot(app, pendingShare, pendingDate, pendingToday) }
     }
 
     /** Shows a date on the calendar (used by reminder taps and tests). */
@@ -41,6 +42,8 @@ class MainActivity : FragmentActivity() {
             intent.getStringExtra(Intent.EXTRA_TEXT)?.let { pendingShare.value = it }
         }
         intent.getStringExtra("openDate")?.let { s -> runCatching { LocalDate.parse(s) }.getOrNull()?.let { pendingDate.value = it } }
+        // From the home-screen widget: show that day on Today.
+        intent.getStringExtra("openToday")?.let { s -> runCatching { LocalDate.parse(s) }.getOrNull()?.let { pendingToday.value = it } }
     }
 
     override fun onStart() {

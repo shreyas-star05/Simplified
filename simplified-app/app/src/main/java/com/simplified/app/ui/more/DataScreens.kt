@@ -439,10 +439,13 @@ fun PrivacyPage(data: AppData, actions: Actions) {
             SwitchRow("Fingerprint lock", s.appLock, { v -> if (!v || hasLock) actions.settings { it.copy(appLock = v) } else actions.snack("Set a screen lock on the phone first") },
                 subtitle = if (hasLock) "Asks when Simplified opens, and after a minute away" else "Needs a screen lock on the phone", icon = Ic.Fingerprint)
             SwitchRow("Block screenshots", s.blockScreenshots, { v -> actions.settings { it.copy(blockScreenshots = v) } }, subtitle = "Also hides Simplified in the recent apps view", icon = Ic.Hide)
+            SwitchRow("Task titles on the widget", s.widgetTitles, { v -> actions.settings { it.copy(widgetTitles = v) } },
+                subtitle = if (s.widgetTitles) "The lock can't cover your home screen. Off shows only the count, like 2/4." else "Off: the widget shows only the count, like 2/4",
+                icon = Ic.Widget)
         }
         SectionTitle("How your data is kept")
         Panel {
-            Muted("• Simplified has no internet permission. It can't send anything anywhere.\n• Everything is stored on this phone, encrypted with a key held by the phone's security chip.\n• The Claude link only uses a calendar on this phone. Claude's app reads or writes it when you ask, in your chats.\n• Exports leave the phone only when you share them, with names and contact details hidden if you choose.\n• Phone backups to Google are switched off for Simplified; use Backup and restore instead.")
+            Muted("• Simplified has no internet permission. It can't send anything anywhere.\n• Everything is stored on this phone, encrypted with a key held by the phone's security chip.\n• The Claude link only uses a calendar on this phone. Claude's app reads or writes it when you ask, in your chats.\n• Exports leave the phone only when you share them, with names and contact details hidden if you choose.\n• The Today widget shows today's tasks on your home screen; switch its titles off above to show only the count.\n• Phone backups to Google are switched off for Simplified; use Backup and restore instead.")
         }
     }
 }

@@ -3,10 +3,14 @@
 package com.simplified.app.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,13 +41,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -65,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simplified.app.ui.Actions
 import com.simplified.app.ui.LocalStore
+import com.simplified.app.ui.Overlay
 import com.simplified.app.ui.TodayState
 import com.simplified.app.ui.calendar.CheckCircle
 import com.simplified.app.ui.calendar.EntryRow
@@ -75,6 +84,7 @@ import com.simplified.app.ui.components.Chip
 import com.simplified.app.ui.components.Field
 import com.simplified.app.ui.components.Ic
 import com.simplified.app.ui.components.IconBtn
+import com.simplified.app.ui.components.Label
 import com.simplified.app.ui.components.Muted
 import com.simplified.app.ui.components.PillButton
 import com.simplified.app.ui.components.PriorityChips
@@ -93,20 +103,28 @@ import com.simplified.core.AppData
 import com.simplified.core.CalendarIndex
 import com.simplified.core.Carried
 import com.simplified.core.Dates
+import com.simplified.core.DayFocus
+import com.simplified.core.DayTask
+import com.simplified.core.FocusView
 import com.simplified.core.ItemType
 import com.simplified.core.Pebble
 import com.simplified.core.Priority
+import com.simplified.core.Progress
+import com.simplified.core.Review
 import com.simplified.core.TaskList
 import com.simplified.core.Today
 import com.simplified.core.UpcomingDay
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 /**
- * The home screen: one day at a glance. A card with the day's name, a stack of pebbles (one per
- * category, filled as tasks get done) and the share done; a week strip with progress rings; list
- * progress; the day's schedule with a quick task box; tasks carried over from earlier days; and
- * what's coming in the next week.
+ * The home screen: one day at a glance. A greeting; the day's one focus; a card with the day's
+ * name, a stack of pebbles (one per category, filled as tasks get done) and the share done, which
+ * turns green near the end; a week strip with progress rings; the Friday review from Friday on;
+ * list progress; the day's schedule with a quick task box; tasks carried over from earlier days;
+ * and what's coming in the next week.
  */
 @Composable
 fun TodayScreen(data: AppData, state: TodayState, today: LocalDate, actions: Actions) {
@@ -125,7 +143,12 @@ fun TodayScreen(data: AppData, state: TodayState, today: LocalDate, actions: Act
     val coming = remember(index, sel) { Today.comingUp(index, sel, 7) }
     val rows = remember(index, sel) { Today.scheduleOrder(index.agendaRows(sel)) }
     val lists = remember(data) { data.lists.filter { it.tasks.isNotEmpty() }.sortedBy { it.doneCount == it.tasks.size } }
+    val focus = remember(data, index, sel) { Today.focusView(data, index, sel) }
+    val hour by produceState(LocalTime.now().hour) {
+        while (true) { delay(60_000); value = LocalTime.now().hour }
+    }
     var renaming by remember { mutableStateOf(false) }
+    var focusing by remember { mutableStateOf(false) }
 
     LazyColumn(
         Modifier.fillMaxSize().background(t.bg).testTag("today-screen"),
@@ -134,15 +157,28 @@ fun TodayScreen(data: AppData, state: TodayState, today: LocalDate, actions: Act
         item(key = "head") {
             Row(Modifier.statusBarsPadding().padding(top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Title(if (sel == today) "Today" else Dates.relativeLabel(sel, today), size = 30)
-                    Muted(greeting(today, progress.total, progress.left, sel == today), maxLines = 1)
+                    if (sel == today) {
+                        Text(
+                            Today.greeting(hour, s.name), color = t.ink, fontFamily = ui.wide, fontWeight = FontWeight.ExtraBold,
+                            fontSize = 26.sp, lineHeight = 30.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("today-greeting"),
+                        )
+                    } else {
+                        Title(Dates.relativeLabel(sel, today), size = 30)
+                    }
+                    Muted(subline(today, sel, progress), maxLines = 1)
                 }
                 if (sel != today) Chip("Back to today", false, { state.selected = today }, Modifier.testTag("today-back"))
                 IconBtn(Ic.Calendar, "Show on the calendar", { actions.showOnCalendar(sel) })
             }
         }
+        if (focus != null || !sel.isBefore(today)) {
+            item(key = "focus") { FocusCard(focus, sel, today, data, actions) { focusing = true } }
+        }
         item(key = "hero") { Hero(data, index, sel, progress, pebbles) { renaming = true } }
         item(key = "week") { WeekStrip(index, sel, today, weekStart, s.weekStart) { state.selected = it } }
+        if (sel == today && Review.isReviewDay(today, s.weekStart)) {
+            item(key = "review") { ReviewCard(data, today, actions) }
+        }
         if (lists.isNotEmpty()) {
             item(key = "lists") {
                 SectionTitle("Lists")
@@ -169,17 +205,167 @@ fun TodayScreen(data: AppData, state: TodayState, today: LocalDate, actions: Act
         val auto = remember(index, sel) { Today.autoName(data, index, sel) }
         DayNameDialog(sel, data.dayNames[sel], auto, onSave = { store.setDayName(sel, it) }, onDismiss = { renaming = false })
     }
+    if (focusing) {
+        val tasks = remember(index, sel) { Today.dayTasks(index, sel) }
+        FocusDialog(sel, today, data.focus[sel], tasks, onSave = { store.setFocus(sel, it) }, onDismiss = { focusing = false })
+    }
 }
 
-private fun greeting(today: LocalDate, total: Int, left: Int, isToday: Boolean): String {
+/** The line under the greeting: how the day stands. */
+private fun subline(today: LocalDate, sel: LocalDate, p: Progress): String {
     val date = Dates.longDay(today).substringAfter(", ")
-    if (!isToday) return "Planning ahead · today is $date"
-    val hour = LocalTime.now().hour
-    val part = when { hour < 12 -> "Good morning"; hour < 17 -> "Good afternoon"; else -> "Good evening" }
     return when {
-        total == 0 -> "$part · $date"
-        left == 0 -> "$part · all done for today"
-        else -> "$part · $left to go"
+        sel.isAfter(today) -> "Planning ahead · today is $date"
+        sel.isBefore(today) -> "Looking back · today is $date"
+        p.total == 0 -> "Nothing to tick today"
+        p.complete -> "All done for today"
+        else -> "${p.left} to go today"
+    }
+}
+
+// ------------------------------------------------------------------ focus
+
+/**
+ * The day's one thing, at the top. Your own words or one of the day's tasks; ticking it here ticks
+ * the task. With no focus yet, a quiet prompt to set one (today and later only).
+ */
+@Composable
+private fun FocusCard(f: FocusView?, day: LocalDate, today: LocalDate, data: AppData, actions: Actions, onEdit: () -> Unit) {
+    val t = LocalTones.current
+    val ui = LocalUi.current
+    val store = LocalStore.current
+    val tick = rememberTick()
+    val shape = RoundedCornerShape(ui.corner)
+    val whose = if (day == today) "Today's focus" else day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + "'s focus"
+    if (f == null) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).border(1.5.dp, t.line, shape).clickable(onClick = onEdit)
+                .padding(horizontal = 16.dp, vertical = 13.dp).testTag("focus-set"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Ic.Focus, null, tint = t.accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (day == today) "Set today's focus" else "Set a focus for ${Dates.relativeLabel(day, today)}", color = t.ink, fontWeight = FontWeight.Bold, fontSize = 15.5.sp)
+                Muted("The one thing that matters most", size = 12)
+            }
+            Icon(Ic.Add, null, tint = t.ink2, modifier = Modifier.size(22.dp))
+        }
+        return
+    }
+    val done = f.done
+    val tint by animateColorAsState(if (done) t.success else t.accent, label = "focus")
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp).softCard(shape).clickable(onClick = onEdit)
+            .padding(start = 4.dp, end = 12.dp, top = 12.dp, bottom = 10.dp).testTag("today-focus"),
+    ) {
+        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ic.Focus, null, tint = tint, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+            Label(if (done) "$whose · done" else whose, color = tint)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.testTag("focus-check")) {
+                CheckCircle(done, tint) {
+                    tick()
+                    store.setFocusDone(day, !done)
+                }
+            }
+            Text(
+                f.title, color = if (done) t.ink2 else t.ink, fontFamily = ui.wide, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, lineHeight = 23.sp,
+                maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 4.dp).testTag("focus-title"),
+            )
+        }
+        val task = f.task
+        if (task != null) {
+            val detail = listOfNotNull(task.time?.let { Dates.time(it, data.settings.use24h) }, task.listTitle ?: data.category(task.categoryId).name).joinToString(" · ")
+            Muted(detail, Modifier.padding(start = 44.dp), size = 12, maxLines = 1)
+        } else if (!done) {
+            Text(
+                if (day == today) "Add to today's tasks" else "Add as a task", color = t.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                modifier = Modifier.padding(start = 34.dp).clip(RoundedCornerShape(50)).clickable {
+                    val before = f.focus
+                    store.focusAsTask(day)?.let { added ->
+                        actions.snack("Added as a high-priority task") { store.deleteItem(added.id); store.setFocus(day, before) }
+                    }
+                }.padding(horizontal = 10.dp, vertical = 6.dp).testTag("focus-add-task"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FocusDialog(day: LocalDate, today: LocalDate, current: DayFocus?, tasks: List<DayTask>, onSave: (DayFocus?) -> Unit, onDismiss: () -> Unit) {
+    val t = LocalTones.current
+    var text by remember { mutableStateOf(if (current?.ref == null) current?.text.orEmpty() else "") }
+    var picked by remember { mutableStateOf(current?.ref) }
+    val choices = tasks.filter { !it.done || it.key == picked }.take(8)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val p = choices.firstOrNull { it.key == picked }
+                val words = text.trim()
+                onSave(
+                    when {
+                        p != null -> DayFocus(p.title, p.key)
+                        words.isEmpty() -> null
+                        // Same words as before keep their tick.
+                        else -> DayFocus(words, done = current?.takeIf { it.ref == null && it.text == words }?.done ?: false)
+                    },
+                )
+                onDismiss()
+            }, modifier = Modifier.testTag("focus-save")) { Text("Save", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            Row {
+                if (current != null) TextButton(onClick = { onSave(null); onDismiss() }) { Text("Clear") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+        title = { Text(if (day == today) "Today's focus" else "Focus for ${Dates.shortDay(day)}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Field(text, { v -> text = v.take(120); if (v.isNotBlank()) picked = null }, "The one thing that matters most", Modifier.testTag("focus-field"))
+                if (choices.isNotEmpty()) {
+                    Text("Or pick one of the day's tasks", color = t.ink2, fontSize = 12.5.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        choices.forEach { task ->
+                            val label = if (task.title.length > 28) task.title.take(27) + "…" else task.title
+                            Chip(label, picked == task.key, {
+                                picked = if (picked == task.key) null else task.key
+                                if (picked != null) text = ""
+                            }, Modifier.testTag("focus-pick-" + task.key), dot = priorityColor(task.priority))
+                        }
+                    }
+                }
+                Text("Claude can set it from a chat too, after asking you.", color = t.ink3, fontSize = 12.sp)
+            }
+        },
+    )
+}
+
+// ------------------------------------------------------------------ Friday review card
+
+@Composable
+private fun ReviewCard(data: AppData, today: LocalDate, actions: Actions) {
+    val t = LocalTones.current
+    val ui = LocalUi.current
+    val start = Dates.weekStartOf(today, data.settings.weekStart)
+    val r = remember(data, today) { Review.build(data, start, today, ZoneId.systemDefault()) }
+    val planned = r.next.sumOf { it.total }
+    Row(
+        Modifier.padding(top = 14.dp).fillMaxWidth().softCard(RoundedCornerShape(ui.corner)).clickable { actions.go(Overlay.Review(start)) }
+            .padding(16.dp).testTag("review-card"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(t.accentSoft), contentAlignment = Alignment.Center) { Icon(Ic.Review, null, tint = t.accent) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Friday review", color = t.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Muted("${r.doneCount} done · ${r.open.size} still open · $planned planned next week", maxLines = 2)
+        }
+        Icon(Ic.Right, null, tint = t.ink2)
     }
 }
 
@@ -213,8 +399,35 @@ private fun Hero(data: AppData, index: CalendarIndex, day: LocalDate, progress: 
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 if (progress.total > 0) {
-                    Text("${progress.percent}%", color = t.ink, fontFamily = ui.wide, fontWeight = FontWeight.ExtraBold, fontSize = 44.sp, lineHeight = 46.sp, maxLines = 1)
-                    Muted("${progress.done} of ${progress.total} done" + if (progress.left > 0) " · ${progress.left} left" else "", maxLines = 2)
+                    // The finish moment: the share turns green over the last quarter, then settles with a tick.
+                    val glow by animateFloatAsState(progress.glow, if (ui.animations) tween(600) else tween(0), label = "glow")
+                    val pulse = remember { Animatable(1f) }
+                    var wasComplete by remember(day) { mutableStateOf(progress.complete) }
+                    LaunchedEffect(progress.complete) {
+                        if (progress.complete && !wasComplete && ui.animations) {
+                            pulse.animateTo(1.12f, tween(160))
+                            pulse.animateTo(1f, spring(dampingRatio = 0.45f))
+                        }
+                        wasComplete = progress.complete
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${progress.percent}%", color = lerp(t.ink, t.success, glow), fontFamily = ui.wide, fontWeight = FontWeight.ExtraBold,
+                            fontSize = 44.sp, lineHeight = 46.sp, maxLines = 1,
+                            modifier = Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value; transformOrigin = TransformOrigin(0f, 0.5f) }.testTag("today-percent"),
+                        )
+                        AnimatedVisibility(progress.complete) {
+                            Box(Modifier.padding(start = 8.dp).size(26.dp).clip(CircleShape).background(t.success), contentAlignment = Alignment.Center) {
+                                Icon(Ic.Check, "All done", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                    if (progress.complete) {
+                        Text("All done · ${progress.done} of ${progress.total}", color = t.success, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2,
+                            modifier = Modifier.testTag("today-all-done"))
+                    } else {
+                        Muted("${progress.done} of ${progress.total} done" + if (progress.left > 0) " · ${progress.left} left" else "", maxLines = 2)
+                    }
                 } else {
                     val plans = info.singles.size + info.spans.size
                     Text(if (plans == 0) "Clear" else "$plans", color = t.ink, fontFamily = ui.wide, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, lineHeight = 42.sp, maxLines = 1)
@@ -411,7 +624,7 @@ private fun Schedule(
     Column(Modifier.padding(top = 14.dp).fillMaxWidth().softCard(RoundedCornerShape(ui.corner)).padding(16.dp).testTag("today-schedule")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (day == today) "Today's schedule" else "$weekday schedule", color = t.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            if (tasks.second > 0) Text("${tasks.first}/${tasks.second}", color = t.ink3, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            if (tasks.second > 0) Text("${tasks.first}/${tasks.second}", color = if (tasks.first == tasks.second) t.success else t.ink3, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(8.dp))
             IconBtn(Ic.Add, "Add a plan on this day", { actions.newItem(day) }, size = 36.dp, tint = t.bg, background = t.ink)
         }

@@ -53,8 +53,10 @@ data class SyncPlan(
     val updateRows: List<Pair<Long, Item>> = emptyList(),
     val deleteRows: List<Long> = emptyList(),
     val removeReminderRows: List<Long> = emptyList(),
+    /** Days whose focus becomes an item, from a "focus: yes" line in the row's notes. */
+    val focus: List<Pair<LocalDate, String>> = emptyList(),
 ) {
-    val changesApp: Boolean get() = newItems.isNotEmpty() || changedItems.isNotEmpty() || removedItemIds.isNotEmpty()
+    val changesApp: Boolean get() = newItems.isNotEmpty() || changedItems.isNotEmpty() || removedItemIds.isNotEmpty() || focus.isNotEmpty()
     val isEmpty: Boolean get() = !changesApp && purgeRows.isEmpty() && markClean.isEmpty() && insertRows.isEmpty() &&
         updateRows.isEmpty() && deleteRows.isEmpty() && removeReminderRows.isEmpty()
     fun summary(): String {
@@ -80,6 +82,8 @@ object SyncLogic {
         val fromClaude: Boolean = false,
         val notes: String = "",
         val priority: Priority? = null,
+        /** "focus: yes" makes the item its day's one focus. */
+        val focus: Boolean = false,
     )
 
     fun parseHints(description: String, data: AppData): Hints {
@@ -89,12 +93,13 @@ object SyncLogic {
         var tentative = false
         var claude = false
         var priority: Priority? = null
+        var focus = false
         val dots = ArrayList<Milestone>()
         val keep = ArrayList<String>()
         val cats = data.categories
         for (line in description.lines()) {
             val t = line.trim()
-            val m = Regex("^(category|type|emoji|dot|milestone|tentative|priority|by|from)\\s*[:=]\\s*(.*)$", RegexOption.IGNORE_CASE).find(t)
+            val m = Regex("^(category|type|emoji|dot|milestone|tentative|priority|focus|by|from)\\s*[:=]\\s*(.*)$", RegexOption.IGNORE_CASE).find(t)
             if (m == null) { keep += line; continue }
             val v = m.groupValues[2].trim()
             when (m.groupValues[1].lowercase()) {
@@ -103,6 +108,7 @@ object SyncLogic {
                 "emoji" -> emoji = v.take(8)
                 "tentative" -> tentative = v.lowercase() in setOf("yes", "true", "1", "y")
                 "priority" -> priority = Priority.parse(v)
+                "focus" -> focus = v.lowercase() in setOf("yes", "true", "1", "y")
                 "by", "from" -> claude = claude || v.contains("claude", ignoreCase = true)
                 "dot", "milestone" -> {
                     // "2026-12-16 18:00 Admission" or "2026-12-16 Admission"
@@ -113,7 +119,7 @@ object SyncLogic {
                 }
             }
         }
-        return Hints(category, type, emoji, tentative, dots, claude, keep.joinToString("\n").trim(), priority)
+        return Hints(category, type, emoji, tentative, dots, claude, keep.joinToString("\n").trim(), priority, focus)
     }
 
     /** The fields of an item that live in the phone calendar, as one string. A change in it means the row needs rewriting. */
@@ -239,6 +245,7 @@ object SyncLogic {
         val update = ArrayList<Pair<Long, Item>>()
         val delete = ArrayList<Long>()
         val dropReminders = ArrayList<Long>()
+        val focus = ArrayList<Pair<LocalDate, String>>()
         val touched = HashSet<String>()
 
         for (row in rows) {
@@ -269,9 +276,11 @@ object SyncLogic {
                     val base = Item(id = Defaults.newId(), title = row.title, date = LocalDate.now(zone), createdAt = now, updatedAt = now,
                         source = if (row.fromClaude) Source.CLAUDE else Source.PHONE)
                     var created = fromRow(row, base, zone, data, isNew = true)
-                    if (parseHints(row.description, data).fromClaude) created = created.copy(source = Source.CLAUDE)
+                    val hints = parseHints(row.description, data)
+                    if (hints.fromClaude) created = created.copy(source = Source.CLAUDE)
                     created = created.copy(sync = SyncMeta(row.eventId, signatureHash(created)))
                     newItems += row.eventId to created
+                    if (hints.focus) focus += created.date to created.id
                     clean += row.eventId to created.id
                     if (row.reminders.isNotEmpty()) dropReminders += row.eventId
                     if (created.notes.trim() != row.description.trim()) update += row.eventId to created
@@ -291,6 +300,7 @@ object SyncLogic {
                     val updated = fromRow(row, item, zone, data, isNew = false)
                     val withMeta = updated.copy(updatedAt = now, sync = SyncMeta(row.eventId, signatureHash(updated)))
                     changed += withMeta
+                    if (parseHints(row.description, data).focus) focus += withMeta.date to item.id
                     touched += item.id
                     clean += row.eventId to item.id
                     if (row.reminders.isNotEmpty()) dropReminders += row.eventId
@@ -313,6 +323,13 @@ object SyncLogic {
             if (id == null || !rowsById.containsKey(id)) insert += item
         }
         // Rows queued for deletion that no longer exist need nothing more.
-        return SyncPlan(newItems, changed, removed.distinct(), purge, clean, insert, update, delete.distinct(), dropReminders)
+        return SyncPlan(newItems, changed, removed.distinct(), purge, clean, insert, update, delete.distinct(), dropReminders, focus)
+    }
+
+    /** Makes the items named by a plan's "focus: yes" lines their day's focus (after the items are in). */
+    fun applyFocus(d: AppData, focus: List<Pair<LocalDate, String>>): AppData {
+        if (focus.isEmpty()) return d
+        val add = focus.mapNotNull { (day, id) -> d.item(id)?.let { day to DayFocus(it.title, "i/$id") } }
+        return d.copy(focus = d.focus + add)
     }
 }

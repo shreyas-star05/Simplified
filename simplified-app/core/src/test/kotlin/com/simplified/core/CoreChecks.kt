@@ -25,7 +25,7 @@ object CoreChecks {
 
     fun run(): Pair<Int, List<String>> {
         failures.clear(); count = 0
-        recurrence(); rrules(); layouts(); codec(); sync(); imports(); masking(); reminders(); timeline(); export(); holidayPaste(); priorities(); today()
+        recurrence(); rrules(); layouts(); codec(); sync(); imports(); masking(); reminders(); timeline(); export(); holidayPaste(); priorities(); today(); v12()
         return count to failures.toList()
     }
 
@@ -303,6 +303,131 @@ object CoreChecks {
         check("middle of a trip only shows on a dot day", tripRows("2026-12-15") == 1 && tripRows("2026-12-16") == 1 && Today.comingUp(index, d("2026-12-16"), 1).single().rows.none { (it as? AgendaRow.Entry)?.occ?.item?.id == "trip" })
         val order = Today.scheduleOrder(index.agendaRows(day)).map { (it as? AgendaRow.Entry)?.occ?.item?.id ?: "task" }
         eq("timed first, then untimed", order.first(), "ev")
+    }
+
+    /** 1.2: greeting, finish moment, day tasks for the widget, ticking times, focus, Friday review. */
+    private fun v12() {
+        // ---- settings and the data file
+        val named = AppData(
+            settings = Settings(name = "", widgetTitles = false),
+            focus = mapOf(d("2026-12-11") to DayFocus("Finish the report", null, true)),
+            items = listOf(item("t", "2026-12-09") { it.copy(type = ItemType.TASK, done = true, doneAt = 1234) }),
+            lists = listOf(TaskList("l", "L", tasks = listOf(ListTask("x", "X", done = true, doneAt = 99)))),
+        )
+        val back = Codec.fromJson(Codec.toJson(named))
+        eq("a cleared name stays cleared", back.settings.name, "")
+        eq("widget titles setting survives", back.settings.widgetTitles, false)
+        eq("focus survives", back.focus, named.focus)
+        eq("tick times survive", back.items.single().doneAt to back.lists.single().tasks.single().doneAt, 1234L to 99L)
+        val old = Codec.fromJson("{\"settings\":{\"theme\":\"dark\"}}")
+        eq("old files greet Shreyas and show titles", old.settings.name to old.settings.widgetTitles, "Shreyas" to true)
+        check("no focus in an empty file", Codec.fromJson(Codec.toJson(AppData())).focus.isEmpty())
+
+        // ---- greeting and finish moment
+        eq("greetings through the day", listOf(9, 13, 19, 2).map { Today.greeting(it, "Shreyas") },
+            listOf("Good morning, Shreyas", "Good afternoon, Shreyas", "Good evening, Shreyas", "Hello, Shreyas"))
+        eq("no name, no comma", Today.greeting(8, "  "), "Good morning")
+        check("finish: complete and the green glow", Progress(4, 4).complete && Progress(4, 4).glow == 1f && Progress(3, 4).glow == 0f &&
+            !Progress(0, 0).complete && Progress(7, 8).glow > 0.4f)
+
+        // ---- the day's tasks (widget, focus picker) match the progress count
+        val day = d("2026-12-09")
+        val a = item("a", "2026-12-09") { it.copy(type = ItemType.TASK, done = true) }
+        val b = item("b", "2026-12-09") { it.copy(type = ItemType.TASK, time = LocalTime.of(18, 0), priority = Priority.MEDIUM) }
+        val c = item("c", "2026-12-09") { it.copy(type = ItemType.TASK, priority = Priority.HIGH) }
+        val e = item("e", "2026-12-09") { it.copy(time = LocalTime.of(20, 0)) }
+        val gym = item("gym", "2026-12-07") { it.copy(type = ItemType.TASK, repeat = Repeat(Freq.DAILY)) }
+        val list = TaskList("pre", "Pre-op", tasks = listOf(ListTask("x1", "Hotel", due = day), ListTask("x2", "X-ray", due = d("2026-12-07"))))
+        val data = AppData(items = listOf(a, b, c, e, gym), lists = listOf(list))
+        val index = CalendarIndex(data, d("2026-12-01"), d("2026-12-31"))
+        val tasks = Today.dayTasks(index, day)
+        val p = Today.progress(index, day)
+        eq("day tasks are the ones progress counts", tasks.size to tasks.count { it.done }, p.total to p.done)
+        eq("open first (timed, then by priority), done last", tasks.map { it.key }, listOf("i/b", "i/c", "i/gym", "l/pre/x1", "i/a"))
+
+        // ---- ticking keeps the time it happened
+        val ticked = Ops.toggleItem(data, "c", day, 500)
+        check("a one-off tick keeps its time", ticked.item("c")!!.let { it.done && it.doneAt == 500L })
+        check("unticking clears the time", Ops.toggleItem(ticked, "c", day, 600).item("c")!!.let { !it.done && it.doneAt == 0L })
+        check("a repeating tick is per day", Ops.toggleItem(data, "gym", day, 500).item("gym")!!.let { it.doneOn == setOf(day) && it.doneAt == 0L })
+        check("a list tick by key keeps its time", Ops.setDoneByKey(data, "l/pre/x1", day, true, 700).list("pre")!!.tasks.first().let { it.done && it.doneAt == 700L })
+        eq("setting done twice keeps the first time", Ops.setDoneByKey(ticked, "i/c", day, true, 900).item("c")!!.doneAt, 500L)
+        eq("bad keys are ignored", Ops.setDoneByKey(data, "l/nolist", day, true, 1), data)
+
+        // ---- focus
+        val linked = Today.withFocus(data, day, DayFocus("Send it", "i/b"))
+        val v = Today.focusView(linked, CalendarIndex(linked, day, day), day)!!
+        check("a linked focus shows its task", v.task?.key == "i/b" && v.title == "b" && !v.done) { v.toString() }
+        val viaFocus = Today.setFocusDone(linked, day, true, 800)
+        check("ticking the focus ticks its task", viaFocus.item("b")!!.let { it.done && it.doneAt == 800L })
+        val own = Today.withFocus(data, day, DayFocus("  Stay calm at the hospital  "))
+        eq("own words are trimmed", own.focus[day]!!.text, "Stay calm at the hospital")
+        check("own words keep their own tick", Today.setFocusDone(own, day, true, 1).focus[day]!!.done)
+        eq("blank clears the focus", Today.withFocus(own, day, DayFocus(" ")).focus.isEmpty(), true)
+        val gone = Today.withFocus(data, day, DayFocus("Old task", "i/missing"))
+        check("a focus whose task is gone keeps its words", Today.focusView(gone, CalendarIndex(gone, day, day), day)!!.let { it.task == null && it.title == "Old task" })
+        val asTask = Today.focusAsTask(own, day, Item(id = "new", title = "Stay calm at the hospital", type = ItemType.TASK, date = day, priority = Priority.HIGH))
+        check("focus as a task links them", asTask.focus[day]!!.ref == "i/new" && asTask.item("new") != null)
+
+        // ---- focus from Claude: a calendar note line, and codes
+        val hint = SyncLogic.parseHints("Bring the file\nfocus: yes\nfrom: Claude", AppData())
+        check("focus hint read and stripped", hint.focus && hint.notes == "Bring the file") { hint.toString() }
+        val start = d("2026-12-10").atTime(11, 0).atZone(zone).toInstant().toEpochMilli()
+        val plan = SyncLogic.plan(AppData(), listOf(CalRow(30, "Finish the report", "focus: yes\nfrom: Claude", start, start + 3_600_000, null, false, null, null, false, true, false, null)), zone, 10)
+        val newId = plan.newItems.single().second.id
+        eq("sync names the focus day", plan.focus, listOf(d("2026-12-10") to newId))
+        check("the row is rewritten without the hint", plan.updateRows.any { it.first == 30L && it.second.notes.isEmpty() })
+        eq("focus set after sync", SyncLogic.applyFocus(AppData(items = listOf(plan.newItems.single().second)), plan.focus).focus[d("2026-12-10")],
+            DayFocus("Finish the report", "i/$newId"))
+        val code = "{\"items\":[{\"title\":\"Pay rent\",\"date\":\"2026-12-10\",\"type\":\"task\",\"focus\":true}],\"focus\":{\"date\":\"2026-12-11\",\"text\":\"Rest\"}}"
+        val bundle = ImportCode.parse(code, AppData(), 1)
+        check("import reads both kinds of focus", bundle.focus[d("2026-12-10")]?.ref == "i/" + bundle.items.single().id && bundle.focus[d("2026-12-11")] == DayFocus("Rest")) { bundle.focus.toString() }
+        val existing = AppData(items = listOf(item("pay", "2026-12-10") { it.copy(title = "Pay rent", type = ItemType.TASK) }))
+        eq("a skipped duplicate hands its focus to the item already there", ImportCode.resolveFocus(bundle, emptySet(), existing)[d("2026-12-10")]?.ref, "i/pay")
+        val both = Today.withFocus(Today.withFocus(data, day, DayFocus("b", "i/b")), d("2026-12-10"), DayFocus("Rest"))
+        val again = ImportCode.parse(Exporter.code(both, d("2026-12-01"), d("2026-12-31")), AppData(), 1)
+        check("export code carries both kinds of focus", again.focus[day]?.ref?.startsWith("i/") == true && again.focus[d("2026-12-10")] == DayFocus("Rest")) { again.focus.toString() }
+        check("export text shows the focus", Exporter.text(both, Exporter.Options(day, day), day).contains("Focus: b (not done yet)"))
+
+        // ---- Friday review
+        val mon = d("2026-12-07")
+        val fri = d("2026-12-11")
+        check("the review shows Friday to Sunday", Review.isReviewDay(fri, 1) && Review.isReviewDay(d("2026-12-13"), 1) && !Review.isReviewDay(d("2026-12-10"), 1))
+        check("with Sunday weeks, Saturday still counts", Review.isReviewDay(d("2026-12-12"), 7) && !Review.isReviewDay(d("2026-12-06"), 7))
+        fun at(s: String) = d(s).atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        val rv = AppData(
+            items = listOf(
+                item("doneMon", "2026-12-07") { it.copy(type = ItemType.TASK, done = true) },
+                item("doneLate", "2026-11-30") { it.copy(type = ItemType.TASK, done = true, doneAt = at("2026-12-08")) },
+                item("doneEarly", "2026-12-09") { it.copy(type = ItemType.TASK, done = true, doneAt = at("2026-12-04")) },
+                item("walk", "2026-12-01") { it.copy(type = ItemType.TASK, repeat = Repeat(Freq.DAILY, until = d("2026-12-13")), doneOn = setOf(d("2026-12-07"), d("2026-12-08"), d("2026-12-03"))) },
+                item("openOld", "2026-12-02") { it.copy(type = ItemType.TASK, priority = Priority.HIGH) },
+                item("openWed", "2026-12-09") { it.copy(type = ItemType.TASK) },
+                item("openSat", "2026-12-12") { it.copy(type = ItemType.TASK) },
+                item("demo", "2026-12-15") { it.copy(time = LocalTime.of(16, 30)) },
+                item("prep", "2026-12-15") { it.copy(type = ItemType.TASK) },
+                item("leave", "2026-12-17") { it.copy(endDate = d("2026-12-18"), category = "leave") },
+            ),
+            lists = listOf(TaskList("l", "Pre-op", tasks = listOf(
+                ListTask("t1", "Hotel", done = true, doneAt = at("2026-12-10")),
+                ListTask("t2", "X-ray", due = d("2026-12-08")),
+                ListTask("t3", "Undated old tick", done = true),
+            ))),
+            focus = mapOf(d("2026-12-09") to DayFocus("openWed", "i/openWed"), d("2026-12-10") to DayFocus("Rest", done = true)),
+        )
+        val r = Review.build(rv, mon, fri, zone)
+        eq("done this week (by tick time, else by date)", r.done.map { it.key }.toSet(), setOf("i/doneMon", "i/doneLate", "i/walk", "l/l/t1"))
+        eq("a repeating task counts its days", r.done.first { it.key == "i/walk" }.times, 2)
+        eq("done count", r.doneCount, 5)
+        eq("still open, oldest first", r.open.map { it.key }, listOf("i/openOld", "l/l/t2", "i/openWed"))
+        eq("each day's focus", r.focus.map { it.title to it.done }, listOf("openWed" to false, "Rest" to true))
+        check("next week: leave and load", r.next.first { it.date == d("2026-12-17") }.onLeave && r.next.first { it.date == d("2026-12-15") }.let { it.tasks == 1 && it.events == 1 }) { r.next.toString() }
+        eq("busiest day", r.busiest?.date, d("2026-12-15"))
+        eq("a past week shows only its own open tasks", Review.build(rv, d("2026-11-30"), fri, zone).open.map { it.key }, listOf("i/openOld"))
+        check("a week ahead has nothing open", Review.build(rv, d("2026-12-14"), fri, zone).open.isEmpty())
+        val txt = Review.text(rv.copy(masks = listOf(Mask("Hotel", "P1"))), r, fri)
+        check("review text has every part", listOf("## Done (5)", "## Still open (3)", "## Focus each day", "## Next week", "Busiest day: Tue 15 Dec").all { txt.contains(it) }) { txt }
+        check("review text is masked and ends with the ask", !txt.contains("Hotel") && txt.contains("P1") && txt.trim().endsWith("confirm any times with me."))
     }
 
 }

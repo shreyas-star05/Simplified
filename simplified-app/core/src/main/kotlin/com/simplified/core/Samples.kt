@@ -12,6 +12,7 @@ object Samples {
         fun id() = Defaults.newId()
         val friday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.FRIDAY))
         val tripStart = today.plusDays(9)
+        val reportId = id()
         val items = listOf(
             Item(id(), "Goa trip", "🏖️", ItemType.EVENT, "travel", tripStart, LocalTime.of(13, 0), tripStart.plusDays(4), LocalTime.of(18, 0),
                 milestones = listOf(
@@ -32,7 +33,7 @@ object Samples {
             Item(id(), "Interview prep sprint", "🎯", ItemType.EVENT, "personal", today.plusDays(16), endDate = today.plusDays(22), tentative = true,
                 milestones = listOf(Milestone(id(), today.plusDays(22), null, "Mock interview")), createdAt = now, updatedAt = now),
             Item(id(), "Ideas for the weekend", "", ItemType.NOTE, "personal", today.plusDays(3), notes = "Try the new café", createdAt = now, updatedAt = now),
-            Item(id(), "Send the weekly report", "", ItemType.TASK, "work", today, LocalTime.of(18, 0), priority = Priority.MEDIUM, createdAt = now, updatedAt = now),
+            Item(reportId, "Send the weekly report", "", ItemType.TASK, "work", today, LocalTime.of(18, 0), priority = Priority.MEDIUM, createdAt = now, updatedAt = now),
             Item(id(), "Morning walk", "", ItemType.TASK, "health", today, done = true, createdAt = now, updatedAt = now),
             Item(id(), "Call the bank about the card", "", ItemType.TASK, "finance", today.minusDays(2), priority = Priority.HIGH, createdAt = now, updatedAt = now),
         )
@@ -59,7 +60,8 @@ object Samples {
             LayerEntry(id(), LayerKind.GOAL, "Finish course module", today.plusDays(13)),
             LayerEntry(id(), LayerKind.OFFICE, "Office holiday", today.plusDays(19)),
         )
-        d = d.copy(items = items, lists = listOf(list, list2), layers = d.layers + layers, settings = d.settings.copy(onboarded = true))
+        d = d.copy(items = items, lists = listOf(list, list2), layers = d.layers + layers, settings = d.settings.copy(onboarded = true),
+            focus = mapOf(today to DayFocus("Send the weekly report", "i/$reportId")))
         return d
     }
 }

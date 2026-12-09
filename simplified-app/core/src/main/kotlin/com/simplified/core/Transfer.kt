@@ -63,6 +63,7 @@ object Exporter {
                 info.goals.forEach { lines += "Goal: ${it.title}" }
             }
             if (info.onLeave) lines += "On leave"
+            Today.focusView(data, index, d)?.let { f -> lines += "Focus: ${f.title} (${if (f.done) "done" else "not done yet"})" }
             for (row in index.agendaRows(d)) {
                 when (row) {
                     is AgendaRow.Entry -> {
@@ -126,6 +127,7 @@ object Exporter {
     /** A code Claude can read, edit and send back for import. */
     fun code(data: AppData, from: LocalDate, to: LocalDate): String {
         val items = data.items.filter { it.lastDate >= from && it.date <= to || it.repeat.isRepeating }
+        val freeFocus = data.focus.entries.filter { (d, f) -> f.ref == null && !d.isBefore(from) && !d.isAfter(to) }.sortedBy { it.key }
         val body = linkedMapOf<String, Any?>(
             "v" to 1,
             "items" to items.map { ImportCode.itemToClaude(it, data) },
@@ -139,6 +141,7 @@ object Exporter {
                 })
             },
         )
+        if (freeFocus.isNotEmpty()) body["focus"] = freeFocus.map { (d, f) -> linkedMapOf<String, Any?>("date" to Dates.dateStr(d), "text" to f.text) }
         return "```simplified\n" + Json.write(body) + "\n```"
     }
 }
@@ -149,8 +152,10 @@ data class ImportBundle(
     val lists: List<TaskList>,
     val layers: List<LayerEntry>,
     val warnings: List<String>,
+    /** Each day's focus: an item of this code ("focus": true) or words of its own. */
+    val focus: Map<LocalDate, DayFocus> = emptyMap(),
 ) {
-    val isEmpty: Boolean get() = items.isEmpty() && lists.isEmpty() && layers.isEmpty()
+    val isEmpty: Boolean get() = items.isEmpty() && lists.isEmpty() && layers.isEmpty() && focus.isEmpty()
 }
 
 @Suppress("UNCHECKED_CAST")
@@ -178,6 +183,7 @@ object ImportCode {
         })
         if (it.reminders.isNotEmpty()) put("remind", it.reminders)
         if (it.priority != Priority.NONE) put("priority", it.priority.name.lowercase())
+        if (data.focus[it.date]?.ref == "i/" + it.id) put("focus", true)
     }
 
     /** Pulls the JSON out of whatever was pasted: a fenced block, a bare object, or text around it. */
@@ -206,11 +212,22 @@ object ImportCode {
         }
         fun str(m: Map<String, Any?>, vararg keys: String): String? = keys.firstNotNullOfOrNull { m[it] as? String }
 
+        val focus = LinkedHashMap<LocalDate, DayFocus>()
+        val focusRaw = root["focus"]
+        (focusRaw as? List<Any?> ?: listOfNotNull(focusRaw as? Map<String, Any?>)).forEach { raw ->
+            val m = raw as? Map<String, Any?> ?: return@forEach
+            val day = Dates.parseDate(str(m, "date", "day"))
+            val text = str(m, "text", "title")?.trim()?.take(Codec.FOCUS_MAX).orEmpty()
+            if (day == null || text.isEmpty()) warnings += "Skipped a focus without a date or words."
+            else focus[day] = DayFocus(text)
+        }
         val items = (root["items"] as? List<Any?>).orEmpty().mapNotNull { raw ->
             val m = raw as? Map<String, Any?> ?: return@mapNotNull null
             val title = str(m, "title", "name")?.trim().orEmpty()
             val date = Dates.parseDate(str(m, "date", "start", "startDate"))
             if (title.isEmpty() || date == null) { warnings += "Skipped an item without a title or date."; return@mapNotNull null }
+            val id = Defaults.newId()
+            if (m["focus"] == true || (m["focus"] as? String)?.lowercase() in setOf("yes", "true")) focus[date] = DayFocus(title, "i/$id")
             val freq = when ((m["repeat"] as? String)?.lowercase()) {
                 "daily" -> Freq.DAILY; "weekly" -> Freq.WEEKLY; "monthly" -> Freq.MONTHLY; "yearly" -> Freq.YEARLY; else -> Freq.NONE
             }
@@ -218,7 +235,7 @@ object ImportCode {
             val type = when ((m["type"] as? String)?.lowercase()) { "task" -> ItemType.TASK; "note" -> ItemType.NOTE; else -> ItemType.EVENT }
             val end = Dates.parseDate(str(m, "end", "endDate"))?.takeIf { it >= date }
             Item(
-                id = Defaults.newId(), title = title, emoji = (m["emoji"] as? String).orEmpty(), type = type, category = cat(m["category"]),
+                id = id, title = title, emoji = (m["emoji"] as? String).orEmpty(), type = type, category = cat(m["category"]),
                 date = date, time = Dates.parseTime(str(m, "time", "startTime")), endDate = end, endTime = Dates.parseTime(str(m, "endTime")),
                 repeat = Repeat(freq, ((m["every"] as? Number)?.toInt() ?: 1).coerceAtLeast(1), if (freq == Freq.WEEKLY) days.sorted() else emptyList(), Dates.parseDate(str(m, "until"))),
                 tentative = m["tentative"] == true, notes = str(m, "notes", "description").orEmpty(),
@@ -256,7 +273,19 @@ object ImportCode {
             val title = (m["title"] as? String)?.trim().orEmpty().ifEmpty { return@mapNotNull null }
             LayerEntry(Defaults.newId(), kind, title, date, Dates.parseDate(str(m, "end", "endDate"))?.takeIf { it >= date }, (m["note"] as? String).orEmpty())
         }
-        return ImportBundle(items, lists, layers, warnings.distinct())
+        return ImportBundle(items, lists, layers, warnings.distinct(), focus)
+    }
+
+    /**
+     * The focus to save once the chosen items are in. A focus on an item that was left out because
+     * the calendar already has it moves to the item already there; failing that it keeps its words.
+     */
+    fun resolveFocus(b: ImportBundle, keptIds: Set<String>, data: AppData): Map<LocalDate, DayFocus> = b.focus.mapValues { (_, f) ->
+        val id = f.ref?.removePrefix("i/") ?: return@mapValues f
+        if (id in keptIds) return@mapValues f
+        val orig = b.items.firstOrNull { it.id == id } ?: return@mapValues f.copy(ref = null)
+        val there = data.items.firstOrNull { it.title.equals(orig.title, ignoreCase = true) && it.date == orig.date }
+        f.copy(ref = there?.let { "i/" + it.id })
     }
 
     /** True when the calendar already has an item with the same title on the same day. */

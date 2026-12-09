@@ -28,9 +28,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +53,7 @@ import com.simplified.app.ui.calendar.MonthPage
 import com.simplified.app.ui.components.Chip
 import com.simplified.app.ui.components.ChoiceRow
 import com.simplified.app.ui.components.Divider
+import com.simplified.app.ui.components.Field
 import com.simplified.app.ui.components.Ic
 import com.simplified.app.ui.components.Label
 import com.simplified.app.ui.components.Muted
@@ -74,6 +80,7 @@ import com.simplified.core.MonthStyle
 import com.simplified.core.Roundness
 import com.simplified.core.Samples
 import com.simplified.core.Settings
+import com.simplified.core.Today
 import com.simplified.core.ThemeMode
 import com.simplified.core.TimelineGroup
 import kotlinx.coroutines.launch
@@ -88,6 +95,7 @@ fun MoreScreen(data: AppData, app: SimplifiedApp, actions: Actions) {
     val s = data.settings
     val scope = rememberCoroutineScope()
     val running by app.sync.running.collectAsState()
+    var naming by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(t.bg).verticalScroll(rememberScrollState()).padding(horizontal = ui.pad).padding(bottom = 120.dp)) {
         Column(Modifier.statusBarsPadding().padding(top = 10.dp, bottom = 12.dp)) {
             Title("More", size = 30)
@@ -128,18 +136,45 @@ fun MoreScreen(data: AppData, app: SimplifiedApp, actions: Actions) {
         }
         SectionTitle("Make it yours")
         Panel(padding = 8.dp) {
+            SettingRow("Your name", if (s.name.isBlank()) "Today greets you without a name" else "Today says \"${Today.greeting(9, s.name)}\"", { naming = true }, Ic.Person)
+            SettingRow("Today widget", if (s.widgetTitles) "Today's tasks on your home screen, with tick boxes" else "On your home screen · count only", { actions.go(Overlay.WidgetPage) }, Ic.Widget)
             SettingRow("Look and feel", if (s.look == Look.SOFT) "Soft look · colours, font, spacing, every view" else "Theme, colours, font, spacing, every view", { actions.go(Overlay.Customize) }, Ic.Palette)
             SettingRow("Categories", "${data.categories.size} categories, colours and stickers", { actions.go(Overlay.Categories) }, Ic.Category)
             SettingRow("Layers", "Holidays, office days, seasons and goals", { actions.go(Overlay.Layers) }, Ic.Layers)
         }
         SectionTitle("Everything else")
         Panel(padding = 8.dp) {
+            SettingRow("Friday review", "Your week: what got done, what's still open, what's next", {
+                actions.go(Overlay.Review(Dates.weekStartOf(LocalDate.now(), s.weekStart)))
+            }, Ic.Review)
             SettingRow("Reminders", "How and when Simplified rings", { actions.go(Overlay.RemindersPage) }, Ic.Bell)
             SettingRow("Privacy and lock", if (s.appLock) "Fingerprint lock on" else "Fingerprint lock off", { actions.go(Overlay.Privacy) }, Ic.Lock)
             SettingRow("Backup and restore", "Save everything to a file you keep", { actions.go(Overlay.Backup) }, Ic.Backup)
             SettingRow("About Simplified", null, { actions.go(Overlay.About) }, Ic.Info)
         }
     }
+    if (naming) NameDialog(s.name, { v -> actions.settings { it.copy(name = v) } }) { naming = false }
+}
+
+/** The name in the Today greeting. Empty greets without a name. */
+@Composable
+private fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    val t = LocalTones.current
+    var name by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { onSave(name.trim().take(com.simplified.core.Codec.NAME_MAX)); onDismiss() }, modifier = Modifier.testTag("name-save")) { Text("Save", fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text("Your name") },
+        text = {
+            Column {
+                Field(name, { name = it.take(com.simplified.core.Codec.NAME_MAX) }, "Your name", Modifier.testTag("name-field"))
+                Spacer(Modifier.height(10.dp))
+                Text(Today.greeting(java.time.LocalTime.now().hour, name), color = t.ink2, fontSize = 13.sp)
+                Text("Leave it empty to be greeted without a name.", color = t.ink3, fontSize = 12.sp)
+            }
+        },
+    )
 }
 
 fun ago(ms: Long): String {
@@ -260,7 +295,7 @@ fun CustomizeScreen(data: AppData, actions: Actions) {
         PillButton("Reset look and views", {
             val before = s
             set { cur -> Settings().copy(phoneLink = cur.phoneLink, onboarded = true, appLock = cur.appLock, blockScreenshots = cur.blockScreenshots,
-                hiddenCategories = cur.hiddenCategories, defaultCategory = cur.defaultCategory) }
+                hiddenCategories = cur.hiddenCategories, defaultCategory = cur.defaultCategory, name = cur.name, widgetTitles = cur.widgetTitles) }
             actions.snack("Back to the defaults") { set { before } }
         }, filled = false, color = t.ink)
     }

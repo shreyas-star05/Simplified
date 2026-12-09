@@ -66,6 +66,8 @@ data class Item(
     val updatedAt: Long = 0,
     val sync: SyncMeta = SyncMeta(),
     val priority: Priority = Priority.NONE,
+    /** When a one-off task was ticked (0 = not done, or done before Simplified kept the time). */
+    val doneAt: Long = 0,
 ) {
     val lastDate: LocalDate get() = if (endDate != null && endDate > date) endDate else date
     val isMultiDay: Boolean get() = endDate != null && endDate > date
@@ -108,6 +110,8 @@ data class ListTask(
     val done: Boolean = false,
     val remind: Boolean = false,
     val priority: Priority = Priority.NONE,
+    /** When it was ticked (0 = not done, or done before Simplified kept the time). */
+    val doneAt: Long = 0,
 )
 
 data class TaskList(
@@ -131,6 +135,13 @@ data class TaskList(
 }
 
 data class Mask(val real: String, val code: String)
+
+/**
+ * The one thing that matters most on a day. Either your own words, or a link ([ref]) to one of the
+ * day's tasks: "i/<item id>" or "l/<list id>/<task id>". [text] keeps the words (for a link, the
+ * task's title when it was picked) so the focus still reads well if the task goes away.
+ */
+data class DayFocus(val text: String, val ref: String? = null, val done: Boolean = false)
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, BLACK }
 enum class Density { COMPACT, COMFORTABLE, SPACIOUS }
@@ -200,6 +211,11 @@ data class Settings(
     // Privacy
     val appLock: Boolean = false,
     val blockScreenshots: Boolean = false,
+    /** Task titles on the home-screen widget. Off shows only the count (the app lock can't cover the home screen). */
+    val widgetTitles: Boolean = true,
+    // You
+    /** The name in the Today greeting ("Good morning, Shreyas"). Blank greets without a name. */
+    val name: String = "Shreyas",
     // Link and first run
     val phoneLink: Boolean = false,
     val onboarded: Boolean = false,
@@ -221,6 +237,8 @@ data class AppData(
     val holidaysSeeded: Int = 0,
     /** Names you gave to days, like "Home day" or "Pune trip". Days without one get an automatic name. */
     val dayNames: Map<LocalDate, String> = emptyMap(),
+    /** Each day's one focus. */
+    val focus: Map<LocalDate, DayFocus> = emptyMap(),
 ) {
     fun category(id: String): Category = categories.firstOrNull { it.id == id } ?: categories.firstOrNull() ?: Defaults.categories().first()
     fun item(id: String): Item? = items.firstOrNull { it.id == id }

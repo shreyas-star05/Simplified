@@ -76,6 +76,7 @@ object Codec {
         if (it.sync.eventId != null) put("eventId", it.sync.eventId)
         if (it.sync.pushedHash.isNotEmpty()) put("pushedHash", it.sync.pushedHash)
         putIf("priority", it.priority.name.lowercase(), it.priority == Priority.NONE)
+        putIf("doneAt", it.doneAt, it.doneAt == 0L)
     }
 
     fun itemFromMap(m: Map<String, Any?>): Item? {
@@ -107,6 +108,7 @@ object Codec {
             updatedAt = m.l("updatedAt", 0),
             sync = SyncMeta(m.lOrNull("eventId"), m.s("pushedHash")),
             priority = m.e("priority", Priority.NONE),
+            doneAt = m.l("doneAt", 0),
         )
     }
 
@@ -145,6 +147,7 @@ object Codec {
         if (t.done) put("done", true)
         if (t.remind) put("remind", true)
         if (t.priority != Priority.NONE) put("priority", t.priority.name.lowercase())
+        if (t.doneAt != 0L) put("doneAt", t.doneAt)
     }
 
     fun taskFromMap(m: Map<String, Any?>): ListTask? {
@@ -152,6 +155,7 @@ object Codec {
         return ListTask(
             m.s("id").ifEmpty { Defaults.newId() }, text, m.s("section"), Dates.parseDate(m["due"] as? String),
             Dates.parseTime(m["dueTime"] as? String), m.s("notes"), m.b("done"), m.b("remind"), m.e("priority", Priority.NONE),
+            m.l("doneAt", 0),
         )
     }
 
@@ -186,6 +190,7 @@ object Codec {
         "hiddenCategories" to s.hiddenCategories.sorted(), "haptics" to s.haptics, "animations" to s.animations,
         "defaultCategory" to s.defaultCategory, "allDayReminderMin" to s.allDayReminderMin,
         "defaultReminders" to s.defaultReminders, "appLock" to s.appLock, "blockScreenshots" to s.blockScreenshots,
+        "widgetTitles" to s.widgetTitles, "name" to s.name,
         "phoneLink" to s.phoneLink, "onboarded" to s.onboarded,
     )
 
@@ -216,8 +221,25 @@ object Codec {
             defaultCategory = m.s("defaultCategory", d.defaultCategory), allDayReminderMin = m.i("allDayReminderMin", d.allDayReminderMin).coerceIn(0, 1439),
             defaultReminders = m.ints("defaultReminders").filter { it >= 0 }, appLock = m.b("appLock", d.appLock),
             blockScreenshots = m.b("blockScreenshots", d.blockScreenshots), phoneLink = m.b("phoneLink", d.phoneLink),
-            onboarded = m.b("onboarded", d.onboarded),
+            onboarded = m.b("onboarded", d.onboarded), widgetTitles = m.b("widgetTitles", d.widgetTitles),
+            name = m.s("name", d.name).take(NAME_MAX),
         )
+    }
+
+    const val NAME_MAX = 30
+    const val FOCUS_MAX = 120
+
+    // ---------- focus ----------
+    fun focusToMap(day: java.time.LocalDate, f: DayFocus): Map<String, Any?> = linkedMapOf<String, Any?>("date" to Dates.dateStr(day), "text" to f.text).apply {
+        if (f.ref != null) put("ref", f.ref)
+        if (f.done) put("done", true)
+    }
+
+    fun focusFromMap(m: Map<String, Any?>): Pair<java.time.LocalDate, DayFocus>? {
+        val day = Dates.parseDate(m["date"] as? String) ?: return null
+        val text = m.s("text").trim().take(FOCUS_MAX)
+        if (text.isEmpty()) return null
+        return day to DayFocus(text, (m["ref"] as? String)?.takeIf { it.startsWith("i/") || it.startsWith("l/") }, m.b("done"))
     }
 
     // ---------- whole file ----------
@@ -237,6 +259,7 @@ object Codec {
             },
             "holidaysSeeded" to d.holidaysSeeded,
             "dayNames" to d.dayNames.entries.sortedBy { it.key }.map { linkedMapOf("date" to Dates.dateStr(it.key), "name" to it.value) },
+            "focus" to d.focus.entries.sortedBy { it.key }.map { focusToMap(it.key, it.value) },
         ),
     )
 
@@ -260,6 +283,7 @@ object Codec {
                 val name = x.s("name").trim().take(40)
                 if (name.isEmpty()) null else day to name
             }.toMap(),
+            focus = m.objs("focus").mapNotNull { focusFromMap(it) }.toMap(),
         )
     }
 }

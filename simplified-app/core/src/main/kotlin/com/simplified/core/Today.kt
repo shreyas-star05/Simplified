@@ -8,7 +8,26 @@ data class Progress(val done: Int, val total: Int) {
     val left: Int get() = total - done
     val fraction: Float get() = if (total == 0) 0f else done.toFloat() / total
     val percent: Int get() = if (total == 0) 0 else Math.round(fraction * 100)
+    /** Every task ticked (and there was at least one). */
+    val complete: Boolean get() = total > 0 && done == total
+    /** How far the percentage has turned green: 0 below three quarters done, 1 when everything is done. */
+    val glow: Float get() = if (total == 0) 0f else ((fraction - 0.75f) / 0.25f).coerceIn(0f, 1f)
 }
+
+/** A task on a day, from the calendar or a list, as the widget and the focus picker show it. */
+data class DayTask(
+    /** "i/<item id>" or "l/<list id>/<task id>". */
+    val key: String,
+    val title: String,
+    val time: LocalTime?,
+    val priority: Priority,
+    val done: Boolean,
+    val categoryId: String,
+    val listTitle: String? = null,
+)
+
+/** A day's focus as shown: a linked task while it is still on that day, otherwise your own words. */
+data class FocusView(val day: LocalDate, val title: String, val done: Boolean, val task: DayTask?, val focus: DayFocus)
 
 /** One pebble in the Today card: a category with its share of the day. */
 data class Pebble(val categoryId: String, val progress: Progress, val events: Int)
@@ -40,6 +59,60 @@ object Today {
     const val CARRY_DAYS = 60L
 
     private fun taskOccs(info: DayInfo): List<Occ> = (info.singles + info.spans + info.leaveOccs).filter { it.item.type == ItemType.TASK }
+
+    /** "Good morning, Shreyas". No name: just "Good morning". Late at night: "Hello". */
+    fun greeting(hour: Int, name: String): String {
+        val part = when (hour) {
+            in 5..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            in 17..23 -> "Good evening"
+            else -> "Hello"
+        }
+        val n = name.trim()
+        return if (n.isEmpty()) part else "$part, $n"
+    }
+
+    /**
+     * The day's tasks, the same ones [progress] counts: open ones first (timed by time, then by
+     * priority), then the done ones.
+     */
+    fun dayTasks(index: CalendarIndex, d: LocalDate): List<DayTask> {
+        val info = index.day(d)
+        val items = taskOccs(info).map { o ->
+            DayTask("i/" + o.item.id, o.item.title, if (o.isSpan && d != o.start) null else o.item.time, o.item.priority, o.item.isDoneOn(d), o.item.category)
+        }
+        val listed = info.tasks.map { t -> DayTask("l/" + t.list.id + "/" + t.task.id, t.task.text, t.task.dueTime, t.task.priority, t.task.done, t.list.category, t.list.title) }
+        return (items + listed).sortedWith(
+            compareBy<DayTask>({ it.done }, { it.time == null }, { it.time ?: LocalTime.MIN }, { -it.priority.ordinal }, { it.title.lowercase() }),
+        )
+    }
+
+    // ------------------------------------------------------------------ focus
+
+    fun focusView(data: AppData, index: CalendarIndex, d: LocalDate): FocusView? {
+        val f = data.focus[d] ?: return null
+        val task = f.ref?.let { ref -> dayTasks(index, d).firstOrNull { it.key == ref } }
+        return if (task != null) FocusView(d, task.title, task.done, task, f) else FocusView(d, f.text, f.done, null, f)
+    }
+
+    /** Sets (or with null or blank words, clears) a day's focus. */
+    fun withFocus(data: AppData, d: LocalDate, f: DayFocus?): AppData {
+        val clean = f?.copy(text = f.text.trim().take(Codec.FOCUS_MAX))?.takeIf { it.text.isNotEmpty() }
+        return data.copy(focus = if (clean == null) data.focus - d else data.focus + (d to clean))
+    }
+
+    /** Ticks the focus: a linked task is ticked itself, your own words keep their own tick. */
+    fun setFocusDone(data: AppData, d: LocalDate, done: Boolean, now: Long): AppData {
+        val v = focusView(data, CalendarIndex(data, d, d), d) ?: return data
+        return if (v.task != null) Ops.setDoneByKey(data, v.task.key, d, done, now)
+        else data.copy(focus = data.focus + (d to v.focus.copy(done = done)))
+    }
+
+    /** Turns a focus in your own words into a task on that day, and links the focus to it. */
+    fun focusAsTask(data: AppData, d: LocalDate, task: Item): AppData {
+        val f = data.focus[d] ?: return data
+        return data.copy(items = data.items + task, focus = data.focus + (d to f.copy(text = task.title, ref = "i/" + task.id)))
+    }
 
     fun progress(index: CalendarIndex, d: LocalDate): Progress {
         val info = index.day(d)

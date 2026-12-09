@@ -185,5 +185,10 @@ private fun replan(context: Context) {
         app.store.loadBlocking()
         ReminderScheduler.reschedule(app, app.store.data.value)
         if (app.store.data.value.settings.phoneLink) com.simplified.app.sync.CalendarChangeJob.schedule(app)
+        // After a restart or an update the widget redraws with the new day (and the new layout).
+        if (com.simplified.app.widget.TodayWidget.ids(app).isNotEmpty()) {
+            runCatching { com.simplified.app.widget.TodayWidget.refreshAll(app) }
+            com.simplified.app.widget.TodayWidget.scheduleMidnight(app)
+        }
     }
 }

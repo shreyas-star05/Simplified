@@ -54,6 +54,10 @@ class SimplifiedApp : Application() {
         appScope.launch {
             store.loaded.first { it }
             ReminderScheduler.reschedule(this@SimplifiedApp, store.data.value)
+            if (com.simplified.app.widget.TodayWidget.ids(this@SimplifiedApp).isNotEmpty()) {
+                com.simplified.app.widget.TodayWidget.refreshAll(this@SimplifiedApp)
+                com.simplified.app.widget.TodayWidget.scheduleMidnight(this@SimplifiedApp)
+            }
             if (store.data.value.settings.phoneLink) {
                 CalendarChangeJob.schedule(this@SimplifiedApp)
                 sync.requestSync("app start", 400)
@@ -66,6 +70,10 @@ class SimplifiedApp : Application() {
         // Re-plan reminders after any change, from the app or from the phone.
         appScope.launch {
             store.anyChanges.debounce(1200).collect { ReminderScheduler.reschedule(this@SimplifiedApp, store.data.value) }
+        }
+        // Keep the home-screen widget in step with every change.
+        appScope.launch {
+            store.anyChanges.debounce(400).collect { runCatching { com.simplified.app.widget.TodayWidget.refreshAll(this@SimplifiedApp) } }
         }
     }
 }

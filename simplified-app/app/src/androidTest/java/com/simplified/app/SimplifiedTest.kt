@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -26,6 +27,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.simplified.app.security.AppLock
 import com.simplified.app.sync.PhoneCalendar
+import com.simplified.app.widget.TodayWidget
+import com.simplified.core.AppData
+import com.simplified.core.CalendarIndex
+import com.simplified.core.DayFocus
 import com.simplified.core.Freq
 import com.simplified.core.Item
 import com.simplified.core.ItemType
@@ -35,6 +40,7 @@ import com.simplified.core.Roundness
 import com.simplified.core.Samples
 import com.simplified.core.Source
 import com.simplified.core.ThemeMode
+import com.simplified.core.Today
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -92,11 +98,23 @@ class SimplifiedTest {
         } catch (e: Throwable) {
             rule.onRoot(useUnmergedTree = true).captureToImage().asAndroidBitmap()
         }
+        save(name, bitmap)
+    }
+
+    private fun save(name: String, bitmap: Bitmap) {
         val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it) }
             ?: ctx.getExternalFilesDir("screens")!!
         dir.mkdirs()
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         Log.i("SimplifiedTest", "shot $name")
+    }
+
+    private fun tapTextScrolled(text: String) {
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText(text)[0].performScrollTo()
+        rule.waitForIdle()
+        rule.onAllNodesWithText(text)[0].performClick()
+        rule.waitForIdle()
     }
 
     private fun back() {
@@ -155,6 +173,10 @@ class SimplifiedTest {
         tapText("Phone calendar link"); shot("13-claude-link-$suffix")
         back()
         tapText("Export for Claude"); shot("14-export-$suffix")
+        back()
+        tapTextScrolled("Friday review")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("review-screen").fetchSemanticsNodes().isNotEmpty() }
+        shot("14b-review-$suffix")
         back()
         tap("tab-calendar")
         tap("fab"); shot("15-editor-new-$suffix")
@@ -236,6 +258,133 @@ class SimplifiedTest {
     }
 
     @Test
+    fun a5_focus_finish_review() {
+        tap("tab-today")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("today-hero").fetchSemanticsNodes().isNotEmpty() }
+        // The greeting has the name in it
+        assertTrue("greeting with the name", rule.onAllNodesWithText("Shreyas", substring = true).fetchSemanticsNodes().isNotEmpty())
+
+        // The sample focus is "Send the weekly report": ticking the focus ticks the task, with the time kept
+        val report = app.store.data.value.items.first { it.title == "Send the weekly report" }
+        tap("focus-check")
+        rule.waitForIdle()
+        val ticked = app.store.data.value.item(report.id)!!
+        assertTrue("ticking the focus ticked its task", ticked.done)
+        assertTrue("the tick time is kept", ticked.doneAt > 0)
+        shot("29-today-focus-done")
+
+        // Your own words as the focus, then "Add to today's tasks"
+        tap("today-focus")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("focus-field").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("focus-field").performTextInput("Pack for Pune")
+        shot("30-focus-dialog")
+        tap("focus-save")
+        assertEquals(DayFocus("Pack for Pune"), app.store.data.value.focus[today])
+        shot("31-today-focus-own")
+        tap("focus-add-task")
+        val packed = app.store.data.value.items.firstOrNull { it.title == "Pack for Pune" }
+        assertNotNull("the focus became a task", packed)
+        assertEquals(Priority.HIGH, packed!!.priority)
+        assertEquals("i/" + packed.id, app.store.data.value.focus[today]?.ref)
+
+        // The finish moment: tick everything left today
+        rule.runOnUiThread {
+            val d = app.store.data.value
+            Today.dayTasks(CalendarIndex(d, today, today), today).filter { !it.done }.forEach { app.store.setDone(it.key, today, true) }
+        }
+        rule.waitForIdle()
+        scrollTodayTo("today-hero")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("today-all-done").fetchSemanticsNodes().isNotEmpty() }
+        shot("32-today-all-done")
+
+        // The Friday review card (a week starting on Friday makes any day a review day)
+        rule.runOnUiThread { app.store.settings { it.copy(weekStart = 5) } }
+        scrollTodayTo("review-card")
+        shot("33-today-review-card")
+        tap("review-card")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("review-screen").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("the review lists what got done", rule.onAllNodesWithText("Pack for Pune").fetchSemanticsNodes().isNotEmpty())
+        shot("34-review")
+        rule.onNodeWithTag("review-send").performScrollTo()
+        shot("35-review-lower")
+        back()
+        rule.runOnUiThread { app.store.settings { it.copy(weekStart = 1) } }
+
+        // Change the name from More
+        tap("tab-more")
+        tapTextScrolled("Your name")
+        rule.onNodeWithTag("name-field").performTextClearance()
+        rule.onNodeWithTag("name-field").performTextInput("Shrey")
+        shot("36-name-dialog")
+        tap("name-save")
+        assertEquals("Shrey", app.store.data.value.settings.name)
+
+        // The widget page
+        tapTextScrolled("Today widget")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("widget-pin").fetchSemanticsNodes().isNotEmpty() }
+        shot("37-widget-page")
+        back()
+    }
+
+    /** Draws the widget the way a launcher would, and ticks a task from it. */
+    @Test
+    fun a6_widget() {
+        val density = ctx.resources.displayMetrics.density
+        fun render(name: String, data: AppData, heightDp: Float, night: Boolean): android.view.View {
+            val cfg = android.content.res.Configuration(ctx.resources.configuration).apply {
+                uiMode = (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    (if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO)
+            }
+            val c = ctx.createConfigurationContext(cfg)
+            val views = TodayWidget.buildFor(ctx, data, today, heightDp)
+            val w = (330 * density).toInt()
+            val h = (heightDp * density).toInt()
+            lateinit var v: android.view.View
+            rule.runOnUiThread {
+                v = views.apply(c, android.widget.FrameLayout(c))
+                v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
+                v.layout(0, 0, w, h)
+                val pad = (12 * density).toInt()
+                val bmp = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bmp)
+                canvas.drawColor(if (night) 0xFF2B3440.toInt() else 0xFFC9D6E3.toInt())
+                canvas.translate(pad.toFloat(), pad.toFloat())
+                v.draw(canvas)
+                save(name, bmp)
+            }
+            return v
+        }
+        val base = app.store.data.value.let { it.copy(settings = it.settings.copy(theme = ThemeMode.SYSTEM)) }
+        // Every size builds (the launcher picks one)
+        assertNotNull(TodayWidget.build(ctx, base, today))
+        render("40-widget-light", base, 280f, night = false)
+        render("41-widget-dark", base, 280f, night = true)
+        render("42-widget-small", base, 110f, night = false)
+        render("43-widget-tall", base, 420f, night = false)
+        render("44-widget-soft", base.copy(settings = base.settings.copy(look = Look.SOFT)), 280f, night = false)
+        render("45-widget-count-only", base.copy(settings = base.settings.copy(widgetTitles = false)), 280f, night = false)
+
+        // Tick the first task from the widget: it goes through the real tap, intent and receiver
+        val first = Today.dayTasks(CalendarIndex(base, today, today), today).first { !it.done }
+        val v = render("46-widget-before-tick", base, 280f, night = false)
+        rule.runOnUiThread {
+            val rows = v.findViewById<android.view.ViewGroup>(R.id.w_rows)
+            rows.getChildAt(0).findViewById<android.view.View>(R.id.r_check).performClick()
+        }
+        rule.waitUntil(10_000) { Today.dayTasks(CalendarIndex(app.store.data.value, today, today), today).first { it.key == first.key }.done }
+        val after = app.store.data.value
+        render("47-widget-after-tick", after.copy(settings = after.settings.copy(theme = ThemeMode.SYSTEM)), 280f, night = false)
+
+        // All done: the count turns green
+        rule.runOnUiThread {
+            Today.dayTasks(CalendarIndex(app.store.data.value, today, today), today).filter { !it.done }.forEach { app.store.setDone(it.key, today, true) }
+        }
+        rule.waitForIdle()
+        val done = app.store.data.value
+        render("48-widget-all-done", done.copy(settings = done.settings.copy(theme = ThemeMode.SYSTEM)), 280f, night = true)
+    }
+
+    @Test
     fun b1_phone_calendar_link() {
         val cr = ctx.contentResolver
         val zone = ZoneId.systemDefault()
@@ -312,6 +461,22 @@ class SimplifiedTest {
         assertEquals(Freq.WEEKLY, weekly!!.repeat.freq)
         assertEquals(listOf(5), weekly.repeat.byDays)
         assertEquals(LocalTime.of(22, 0), weekly.endTime)
+
+        // Claude sets the day's focus with a "focus: yes" line
+        val focusStart = today.plusDays(1).atTime(11, 0).atZone(zone).toInstant().toEpochMilli()
+        cr.insert(Events.CONTENT_URI, ContentValues().apply {
+            put(Events.CALENDAR_ID, calId)
+            put(Events.TITLE, "Finish the hospital forms")
+            put(Events.DESCRIPTION, "focus: yes\ntype: task\nfrom: Claude")
+            put(Events.DTSTART, focusStart)
+            put(Events.DTEND, focusStart + 30 * 60_000)
+            put(Events.EVENT_TIMEZONE, zone.id)
+        })
+        runBlocking { app.sync.syncNow("test: focus from Claude") }
+        val forms = app.store.data.value.items.firstOrNull { it.title == "Finish the hospital forms" }
+        assertNotNull("Claude's focus task came in", forms)
+        assertEquals("i/" + forms!!.id, app.store.data.value.focus[today.plusDays(1)]?.ref)
+        assertEquals(ItemType.TASK, forms.type)
 
         // Nothing left to do on a second pass
         result = runBlocking { app.sync.syncNow("test: idle") }

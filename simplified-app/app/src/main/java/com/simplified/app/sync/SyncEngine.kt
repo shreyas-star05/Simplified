@@ -112,7 +112,7 @@ class SyncEngine(private val ctx: Context, private val store: Store, private val
                 pushed[base.id]?.let { base.copy(sync = it) } ?: base
             }
             val added = newItems.filter { n -> kept.none { it.id == n.id } }.map { n -> pushed[n.id]?.let { n.copy(sync = it) } ?: n }
-            d.copy(items = kept + added, pendingRowDeletes = d.pendingRowDeletes - finished, sync = d.sync.copy(calendarId = calId))
+            SyncLogic.applyFocus(d.copy(items = kept + added, pendingRowDeletes = d.pendingRowDeletes - finished, sync = d.sync.copy(calendarId = calId)), plan.focus)
         }
         return plan
     }
