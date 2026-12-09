@@ -26,10 +26,17 @@ class SimplifiedApp : Application() {
     fun calState(view: com.simplified.core.CalView): com.simplified.app.ui.CalState =
         cal ?: com.simplified.app.ui.CalState(java.time.LocalDate.now(), view).also { cal = it }
 
-    /** A new launch (not a rebuild of the same screen) starts on today's calendar. */
+    val today by lazy { com.simplified.app.ui.TodayState(java.time.LocalDate.now()) }
+
+    /** The tab a fresh launch opens on (Today or Calendar, from the settings). */
+    fun homeTab(): com.simplified.app.ui.Tab =
+        if (store.data.value.settings.startScreen == com.simplified.core.StartScreen.TODAY) com.simplified.app.ui.Tab.TODAY else com.simplified.app.ui.Tab.CALENDAR
+
+    /** A new launch (not a rebuild of the same screen) starts on today, on the home tab. */
     fun freshStart(view: com.simplified.core.CalView) {
         nav.stack.clear()
-        nav.tab = com.simplified.app.ui.Tab.CALENDAR
+        nav.tab = homeTab()
+        today.selected = java.time.LocalDate.now()
         cal?.let {
             it.view = view
             it.showFilters = false

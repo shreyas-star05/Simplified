@@ -68,6 +68,8 @@ import com.simplified.core.CalView
 import com.simplified.core.Dates
 import com.simplified.core.Density
 import com.simplified.core.LineStyle
+import com.simplified.core.Look
+import com.simplified.core.StartScreen
 import com.simplified.core.MonthStyle
 import com.simplified.core.Roundness
 import com.simplified.core.Samples
@@ -126,7 +128,7 @@ fun MoreScreen(data: AppData, app: SimplifiedApp, actions: Actions) {
         }
         SectionTitle("Make it yours")
         Panel(padding = 8.dp) {
-            SettingRow("Look and feel", "Theme, colours, font, spacing, every view", { actions.go(Overlay.Customize) }, Ic.Palette)
+            SettingRow("Look and feel", if (s.look == Look.SOFT) "Soft look · colours, font, spacing, every view" else "Theme, colours, font, spacing, every view", { actions.go(Overlay.Customize) }, Ic.Palette)
             SettingRow("Categories", "${data.categories.size} categories, colours and stickers", { actions.go(Overlay.Categories) }, Ic.Category)
             SettingRow("Layers", "Holidays, office days, seasons and goals", { actions.go(Overlay.Layers) }, Ic.Layers)
         }
@@ -175,6 +177,10 @@ fun CustomizeScreen(data: AppData, actions: Actions) {
 
         SectionTitle("Theme")
         Panel {
+            ChoiceRow("Look", listOf("Classic", "Soft"), s.look.ordinal, { i ->
+                // Soft looks best with round corners, so picking it rounds them (change them below if you like).
+                set { st -> st.copy(look = Look.entries[i], roundness = if (Look.entries[i] == Look.SOFT && st.roundness == Roundness.SOFT) Roundness.ROUND else st.roundness) }
+            }, subtitle = "Soft: warm paper tones and floating cards")
             ChoiceRow("Mode", listOf("System", "Light", "Dark", "Pure black"), s.theme.ordinal, { set { st -> st.copy(theme = ThemeMode.entries[it]) } })
             Label("Accent colour", Modifier.padding(top = 12.dp, bottom = 10.dp, start = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 4.dp)) {
@@ -230,7 +236,8 @@ fun CustomizeScreen(data: AppData, actions: Actions) {
         SectionTitle("General")
         Panel {
             ChoiceRow("Week starts on", listOf("Monday", "Sunday", "Saturday"), listOf(1, 7, 6).indexOf(s.weekStart).coerceAtLeast(0), { i -> set { it.copy(weekStart = listOf(1, 7, 6)[i]) } })
-            ChoiceRow("Opens on", listOf("Month", "Week", "Agenda", "Year"), s.defaultView.ordinal, { set { st -> st.copy(defaultView = CalView.entries[it]) } })
+            ChoiceRow("Home screen", listOf("Today", "Calendar"), s.startScreen.ordinal, { set { st -> st.copy(startScreen = StartScreen.entries[it]) } }, subtitle = "Where Simplified opens")
+            ChoiceRow("Calendar opens on", listOf("Month", "Week", "Agenda", "Year"), s.defaultView.ordinal, { set { st -> st.copy(defaultView = CalView.entries[it]) } })
             SwitchRow("24-hour clock", s.use24h, { v -> set { it.copy(use24h = v) } })
             SliderRow("Default length of an event", s.defaultDurationMin.toFloat(), 15f..180f, 10, "${s.defaultDurationMin} min") { v -> set { it.copy(defaultDurationMin = ((v / 15).toInt() * 15).coerceAtLeast(15)) } }
             Label("New items go in", Modifier.padding(top = 10.dp, bottom = 8.dp, start = 4.dp))

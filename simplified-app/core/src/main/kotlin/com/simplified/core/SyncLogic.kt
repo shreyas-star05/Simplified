@@ -79,6 +79,7 @@ object SyncLogic {
         val dots: List<Milestone> = emptyList(),
         val fromClaude: Boolean = false,
         val notes: String = "",
+        val priority: Priority? = null,
     )
 
     fun parseHints(description: String, data: AppData): Hints {
@@ -87,12 +88,13 @@ object SyncLogic {
         var emoji: String? = null
         var tentative = false
         var claude = false
+        var priority: Priority? = null
         val dots = ArrayList<Milestone>()
         val keep = ArrayList<String>()
         val cats = data.categories
         for (line in description.lines()) {
             val t = line.trim()
-            val m = Regex("^(category|type|emoji|dot|milestone|tentative|by|from)\\s*[:=]\\s*(.*)$", RegexOption.IGNORE_CASE).find(t)
+            val m = Regex("^(category|type|emoji|dot|milestone|tentative|priority|by|from)\\s*[:=]\\s*(.*)$", RegexOption.IGNORE_CASE).find(t)
             if (m == null) { keep += line; continue }
             val v = m.groupValues[2].trim()
             when (m.groupValues[1].lowercase()) {
@@ -100,6 +102,7 @@ object SyncLogic {
                 "type" -> type = when (v.lowercase()) { "task" -> ItemType.TASK; "note" -> ItemType.NOTE; "event" -> ItemType.EVENT; else -> null }
                 "emoji" -> emoji = v.take(8)
                 "tentative" -> tentative = v.lowercase() in setOf("yes", "true", "1", "y")
+                "priority" -> priority = Priority.parse(v)
                 "by", "from" -> claude = claude || v.contains("claude", ignoreCase = true)
                 "dot", "milestone" -> {
                     // "2026-12-16 18:00 Admission" or "2026-12-16 Admission"
@@ -110,7 +113,7 @@ object SyncLogic {
                 }
             }
         }
-        return Hints(category, type, emoji, tentative, dots, claude, keep.joinToString("\n").trim())
+        return Hints(category, type, emoji, tentative, dots, claude, keep.joinToString("\n").trim(), priority)
     }
 
     /** The fields of an item that live in the phone calendar, as one string. A change in it means the row needs rewriting. */
@@ -186,6 +189,7 @@ object SyncLogic {
             type = type,
             category = category,
             emoji = hints.emoji ?: base.emoji,
+            priority = hints.priority ?: base.priority,
             milestones = if (hints.dots.isNotEmpty()) hints.dots else base.milestones,
             reminders = if (row.reminders.isNotEmpty()) row.reminders.distinct().sorted() else base.reminders,
         )

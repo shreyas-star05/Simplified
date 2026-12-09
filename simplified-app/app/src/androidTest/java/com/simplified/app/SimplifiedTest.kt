@@ -9,7 +9,11 @@ import android.provider.CalendarContract.Events
 import android.util.Log
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -24,6 +28,10 @@ import com.simplified.app.security.AppLock
 import com.simplified.app.sync.PhoneCalendar
 import com.simplified.core.Freq
 import com.simplified.core.Item
+import com.simplified.core.ItemType
+import com.simplified.core.Look
+import com.simplified.core.Priority
+import com.simplified.core.Roundness
 import com.simplified.core.Samples
 import com.simplified.core.Source
 import com.simplified.core.ThemeMode
@@ -107,7 +115,22 @@ class SimplifiedTest {
         rule.waitForIdle()
     }
 
+    private fun tapScrolled(tag: String) {
+        rule.onNodeWithTag(tag).performScrollTo()
+        rule.waitForIdle()
+        rule.onNodeWithTag(tag).performClick()
+        rule.waitForIdle()
+    }
+
+    private fun scrollTodayTo(tag: String) {
+        rule.onNodeWithTag("today-screen").performScrollToNode(hasTestTag(tag))
+        rule.waitForIdle()
+    }
+
     private fun tour(suffix: String) {
+        tap("tab-today"); shot("00-today-$suffix")
+        scrollTodayTo("today-coming"); shot("00b-today-lower-$suffix")
+        tap("tab-calendar")
         shot("01-month-$suffix")
         tap("seg-week"); shot("02-week-$suffix")
         tap("seg-agenda"); shot("03-agenda-$suffix")
@@ -158,6 +181,58 @@ class SimplifiedTest {
         tap("seg-month")
         rule.runOnUiThread { app.store.settings { it.copy(theme = ThemeMode.LIGHT, onboarded = false) } }
         shot("18-onboarding")
+    }
+
+    @Test
+    fun a4_today() {
+        tap("tab-today")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("today-hero").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("Today shows the carried-over task", rule.onAllNodesWithText("Call the bank about the card").fetchSemanticsNodes().isNotEmpty() ||
+            run { scrollTodayTo("today-carried"); rule.onAllNodesWithText("Call the bank about the card").fetchSemanticsNodes().isNotEmpty() })
+
+        // Quick add: a task with a priority lands on today
+        scrollTodayTo("today-schedule")
+        rule.onNodeWithTag("quick-task").performTextInput("Book hotel near the hospital")
+        rule.waitForIdle()
+        tapScrolled("priority-high")
+        shot("20-today-quick-add")
+        tapScrolled("quick-add")
+        val added = app.store.data.value.items.firstOrNull { it.title == "Book hotel near the hospital" }
+        assertNotNull("quick add created a task", added)
+        assertEquals(ItemType.TASK, added!!.type)
+        assertEquals(Priority.HIGH, added.priority)
+        assertEquals(today, added.date)
+
+        // Carried over: move everything to today
+        scrollTodayTo("today-carried")
+        shot("21-today-carried")
+        tap("move-all")
+        assertEquals("the old task moved to today", today, app.store.data.value.items.first { it.title == "Call the bank about the card" }.date)
+
+        // Name the day
+        scrollTodayTo("today-hero")
+        tap("day-name")
+        rule.onNodeWithTag("day-name-field").performTextInput("Pune trip")
+        tapText("Save")
+        assertEquals("Pune trip", app.store.data.value.dayNames[today])
+
+        // Another day from the week strip
+        val weekStart = com.simplified.core.Dates.weekStartOf(today, app.store.data.value.settings.weekStart)
+        val other = (0..6).map { weekStart.plusDays(it.toLong()) }.first { it != today }
+        tap("day-$other")
+        shot("22-today-other-day")
+        tap("today-back")
+
+        // The soft look, light and dark
+        rule.runOnUiThread { app.store.settings { it.copy(look = Look.SOFT, roundness = Roundness.ROUND) } }
+        scrollTodayTo("today-hero")
+        shot("23-today-soft")
+        scrollTodayTo("today-coming"); shot("24-today-soft-lower")
+        tap("tab-calendar"); shot("25-month-soft")
+        tap("tab-lists"); shot("26-lists-soft")
+        rule.runOnUiThread { app.store.settings { it.copy(theme = ThemeMode.DARK) } }
+        tap("tab-today"); scrollTodayTo("today-hero"); shot("27-today-soft-dark")
+        tap("tab-calendar"); shot("28-month-soft-dark")
     }
 
     @Test

@@ -83,12 +83,14 @@ object Exporter {
                             }
                         } else {
                             val tm = it.time?.let { t -> Dates.time(t, s.use24h) + (it.endTime?.let { e -> "–" + Dates.time(e, s.use24h) } ?: "") + " " } ?: ""
-                            val kind = when (it.type) { ItemType.TASK -> if (it.isDoneOn(d)) " [task, done]" else " [task, open]"; ItemType.NOTE -> " [note]"; else -> "" }
+                            val kind = when (it.type) { ItemType.TASK -> if (it.isDoneOn(d)) " [task, done]" else " [task, open]"; ItemType.NOTE -> " [note]"; else -> "" } +
+                                if (it.priority != Priority.NONE) " (${it.priority.name.lowercase()} priority)" else ""
                             val rep = if (it.repeat.isRepeating) " (${Recurrence.describe(it.repeat, it.date)})" else ""
                             lines += "[$cat] $tm${it.title}$kind$rep" + (if (it.tentative) " (tentative)" else "") + notesOf(it.notes)
                         }
                     }
-                    is AgendaRow.Task -> lines += "[List: ${row.due.list.title}] ${row.due.task.text}${if (row.due.task.done) " [done]" else " [open]"}"
+                    is AgendaRow.Task -> lines += "[List: ${row.due.list.title}] ${row.due.task.text}${if (row.due.task.done) " [done]" else " [open]"}" +
+                        if (row.due.task.priority != Priority.NONE) " (${row.due.task.priority.name.lowercase()} priority)" else ""
                 }
             }
             if (lines.isNotEmpty()) {
@@ -175,6 +177,7 @@ object ImportCode {
             linkedMapOf<String, Any?>("date" to Dates.dateStr(m.date), "label" to m.label).apply { if (m.time != null) put("time", Dates.timeStr(m.time)) }
         })
         if (it.reminders.isNotEmpty()) put("remind", it.reminders)
+        if (it.priority != Priority.NONE) put("priority", it.priority.name.lowercase())
     }
 
     /** Pulls the JSON out of whatever was pasted: a fenced block, a bare object, or text around it. */
@@ -226,6 +229,7 @@ object ImportCode {
                 },
                 reminders = (m["remind"] as? List<Any?>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.filter { it >= 0 },
                 source = Source.CLAUDE, createdAt = now, updatedAt = now,
+                priority = Priority.parse(m["priority"]) ?: Priority.NONE,
             )
         }
         val lists = (root["lists"] as? List<Any?>).orEmpty().mapNotNull { raw ->
@@ -237,7 +241,8 @@ object ImportCode {
                     is Map<*, *> -> {
                         val tm = t as Map<String, Any?>
                         val text = (tm["text"] as? String)?.trim().orEmpty()
-                        if (text.isEmpty()) null else ListTask(Defaults.newId(), text, (tm["section"] as? String).orEmpty(), Dates.parseDate(tm["due"] as? String), Dates.parseTime(tm["dueTime"] as? String), (tm["notes"] as? String).orEmpty(), tm["done"] == true)
+                        if (text.isEmpty()) null else ListTask(Defaults.newId(), text, (tm["section"] as? String).orEmpty(), Dates.parseDate(tm["due"] as? String), Dates.parseTime(tm["dueTime"] as? String), (tm["notes"] as? String).orEmpty(), tm["done"] == true,
+                            priority = Priority.parse(tm["priority"]) ?: Priority.NONE)
                     }
                     else -> null
                 }

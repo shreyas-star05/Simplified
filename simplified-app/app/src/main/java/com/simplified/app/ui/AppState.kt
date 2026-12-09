@@ -14,7 +14,7 @@ import com.simplified.core.Settings
 import java.time.LocalDate
 import java.time.LocalTime
 
-enum class Tab { CALENDAR, TIMELINE, LISTS, MORE }
+enum class Tab { TODAY, CALENDAR, TIMELINE, LISTS, MORE }
 
 sealed interface Overlay {
     data class EditItem(
@@ -47,6 +47,11 @@ class Nav {
     fun replaceTop(o: Overlay) { pop(); push(o) }
 }
 
+/** The day the Today screen is showing. */
+class TodayState(initial: LocalDate) {
+    var selected by mutableStateOf(initial)
+}
+
 class CalState(initial: LocalDate, view: CalView) {
     var selected by mutableStateOf(initial)
     var view by mutableStateOf(view)
@@ -70,6 +75,8 @@ interface Actions {
     fun go(o: Overlay)
     fun back()
     fun snack(msg: String, undo: (() -> Unit)? = null)
+    /** Switches to the Calendar tab and shows [d]. */
+    fun showOnCalendar(d: LocalDate)
 }
 
 val LocalStore = staticCompositionLocalOf<Store> { error("Store not provided") }

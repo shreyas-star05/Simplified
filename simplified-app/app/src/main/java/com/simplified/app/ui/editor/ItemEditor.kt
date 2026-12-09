@@ -172,6 +172,10 @@ fun ItemEditor(o: Overlay.EditItem, data: AppData, actions: Actions) {
         }
         Spacer(Modifier.height(16.dp))
         Segmented(listOf("Event", "Task", "Note"), d.type.ordinal, { d = d.copy(type = ItemType.entries[it]) })
+        if (d.type == ItemType.TASK) {
+            Label("Priority", Modifier.padding(top = 18.dp, bottom = 8.dp))
+            com.simplified.app.ui.components.PriorityChips(d.priority, { d = d.copy(priority = it) })
+        }
 
         // ---------- category
         Label("Category", Modifier.padding(top = 18.dp, bottom = 8.dp))

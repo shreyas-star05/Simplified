@@ -98,11 +98,12 @@ On my phone: create the event in the calendar named "Simplified" (find its id by
   type: task   (or note; leave out for events)
   dot: YYYY-MM-DD HH:MM Label   (one line per key moment on a multi-day plan)
   tentative: yes
+  priority: high   (or medium / low; for tasks)
   from: Claude
 Multi-day plans: an all-day event across the days, or one timed event from the start time to the end time.
 On a computer: give me a Simplified code to paste into the app instead:
 ```simplified
-{"v":1,"items":[{"title":"...","date":"YYYY-MM-DD","time":"HH:MM","end":"YYYY-MM-DD","endTime":"HH:MM","category":"work","type":"task","repeat":"weekly","dots":[{"date":"YYYY-MM-DD","time":"HH:MM","label":"..."}],"remind":[15]}],"lists":[{"title":"...","category":"family","tasks":[{"text":"...","section":"...","due":"YYYY-MM-DD"}]}]}
+{"v":1,"items":[{"title":"...","date":"YYYY-MM-DD","time":"HH:MM","end":"YYYY-MM-DD","endTime":"HH:MM","category":"work","type":"task","priority":"high","repeat":"weekly","dots":[{"date":"YYYY-MM-DD","time":"HH:MM","label":"..."}],"remind":[15]}],"lists":[{"title":"...","category":"family","tasks":[{"text":"...","section":"...","due":"YYYY-MM-DD"}]}]}
 ```
 """.trim()
 }

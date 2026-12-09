@@ -69,11 +69,14 @@ import com.simplified.app.ui.components.Label
 import com.simplified.app.ui.components.Muted
 import com.simplified.app.ui.components.Page
 import com.simplified.app.ui.components.PillButton
+import com.simplified.app.ui.components.PriorityChips
+import com.simplified.app.ui.components.priorityColor
 import com.simplified.app.ui.components.SwitchRow
 import com.simplified.app.ui.components.Tag
 import com.simplified.app.ui.components.TimePickDialog
 import com.simplified.app.ui.components.Title
 import com.simplified.app.ui.components.rememberTick
+import com.simplified.app.ui.components.softCard
 import com.simplified.app.ui.theme.LocalTones
 import com.simplified.app.ui.theme.LocalUi
 import com.simplified.core.AppData
@@ -118,7 +121,7 @@ private fun ListCard(l: TaskList, data: AppData, today: LocalDate, onClick: () -
     val next = l.tasks.filter { !it.done && it.due != null }.minByOrNull { it.due!! }
     val overdue = l.tasks.count { !it.done && it.due?.isBefore(today) == true }
     Row(
-        Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(ui.corner)).background(t.surface).border(1.dp, t.line, RoundedCornerShape(ui.corner))
+        Modifier.padding(bottom = 10.dp).fillMaxWidth().softCard(RoundedCornerShape(ui.corner))
             .clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -217,6 +220,8 @@ private fun TaskRow(task: ListTask, l: TaskList, today: LocalDate, color: androi
     val tick = rememberTick()
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpen).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         CheckCircle(task.done, color) { tick(); onToggle() }
+        val pc = if (task.done) null else priorityColor(task.priority)
+        if (pc != null) { Box(Modifier.size(8.dp).clip(CircleShape).background(pc)); Spacer(Modifier.width(8.dp)) }
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(task.text, color = if (task.done) t.ink3 else t.ink, fontSize = 15.5.sp, fontWeight = FontWeight.Medium,
                 textDecoration = if (task.done) TextDecoration.LineThrough else null)
@@ -261,13 +266,14 @@ fun TaskDialog(task: ListTask, l: TaskList, data: AppData, onDismiss: () -> Unit
     var dueTime by remember { mutableStateOf(task.dueTime) }
     var notes by remember { mutableStateOf(task.notes) }
     var remind by remember { mutableStateOf(task.remind) }
+    var priority by remember { mutableStateOf(task.priority) }
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = {
-                if (text.isNotBlank()) store.upsertTask(l.id, task.copy(text = text.trim(), section = section.trim(), due = due, dueTime = if (due == null) null else dueTime, notes = notes, remind = remind && due != null))
+                if (text.isNotBlank()) store.upsertTask(l.id, task.copy(text = text.trim(), section = section.trim(), due = due, dueTime = if (due == null) null else dueTime, notes = notes, remind = remind && due != null, priority = priority))
                 onDismiss()
             }) { Text("Save", fontWeight = FontWeight.Bold) }
         },
@@ -289,6 +295,8 @@ fun TaskDialog(task: ListTask, l: TaskList, data: AppData, onDismiss: () -> Unit
                     if (due != null) Chip(dueTime?.let { Dates.time(it, data.settings.use24h) } ?: "Time", dueTime != null, { pickTime = true })
                     if (due != null) IconBtn(Ic.Close, "Remove date", { due = null; dueTime = null; remind = false }, size = 36.dp)
                 }
+                Label("Priority")
+                PriorityChips(priority, { priority = it })
                 if (due != null) SwitchRow("Remind me", remind, { remind = it }, subtitle = if (dueTime == null) "On the day at the all-day reminder time" else "At the due time")
                 Field(notes, { notes = it }, "Notes", singleLine = false, size = 14)
             }

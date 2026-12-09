@@ -82,6 +82,7 @@ import com.simplified.app.ui.onboarding.Onboarding
 import com.simplified.app.ui.theme.LocalTones
 import com.simplified.app.ui.theme.SimplifiedTheme
 import com.simplified.app.ui.timeline.TimelineScreen
+import com.simplified.app.ui.today.TodayScreen
 import com.simplified.core.AppData
 import com.simplified.core.Dates
 import com.simplified.core.ItemType
@@ -138,7 +139,11 @@ private fun Main(app: SimplifiedApp, data: AppData, pendingShare: MutableState<S
         while (true) {
             delay(30_000)
             val n = LocalDate.now()
-            if (n != today) today = n
+            if (n != today) {
+                // At midnight the Today screen follows along if it was showing the old today.
+                if (app.today.selected == today) app.today.selected = n
+                today = n
+            }
         }
     }
 
@@ -160,6 +165,11 @@ private fun Main(app: SimplifiedApp, data: AppData, pendingShare: MutableState<S
                     val r = snackHost.showSnackbar(msg, actionLabel = if (undo != null) "Undo" else null, duration = SnackbarDuration.Short)
                     if (r == SnackbarResult.ActionPerformed) undo?.invoke()
                 }
+            }
+            override fun showOnCalendar(d: LocalDate) {
+                nav.stack.clear()
+                nav.tab = Tab.CALENDAR
+                cal.jumpTo(d)
             }
             override fun shiftItem(id: String, startDays: Int, endDays: Int) {
                 val it = store.data.value.item(id) ?: return
@@ -191,11 +201,13 @@ private fun Main(app: SimplifiedApp, data: AppData, pendingShare: MutableState<S
     }
 
     BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
-    BackHandler(enabled = nav.stack.isEmpty() && nav.tab != Tab.CALENDAR) { nav.tab = Tab.CALENDAR }
+    val home = if (data.settings.startScreen == com.simplified.core.StartScreen.TODAY) Tab.TODAY else Tab.CALENDAR
+    BackHandler(enabled = nav.stack.isEmpty() && nav.tab != home) { nav.tab = home }
 
     Box(Modifier.fillMaxSize()) {
         Crossfade(targetState = nav.tab, animationSpec = tween(180), label = "tabs") { tab ->
             when (tab) {
+                Tab.TODAY -> TodayScreen(data, app.today, today, actions)
                 Tab.CALENDAR -> CalendarScreen(data, cal, today, actions)
                 Tab.TIMELINE -> TimelineScreen(data, today, actions)
                 Tab.LISTS -> ListsScreen(data, today, actions)
@@ -206,6 +218,7 @@ private fun Main(app: SimplifiedApp, data: AppData, pendingShare: MutableState<S
             BottomBar(
                 nav.tab, { nav.tab = it },
                 onAdd = when (nav.tab) {
+                    Tab.TODAY -> ({ actions.newItem(app.today.selected) })
                     Tab.CALENDAR -> ({ actions.newItem(cal.selected) })
                     Tab.TIMELINE -> ({ actions.newItem(maxOf(today, cal.selected), multiDay = true) })
                     Tab.LISTS -> ({ actions.newList() })
@@ -263,10 +276,10 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: (() -> Unit)?, modi
     Row(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).height(64.dp).shadow(10.dp, RoundedCornerShape(32.dp), clip = false)
-                .clip(RoundedCornerShape(32.dp)).background(t.raised).border(1.dp, t.line, RoundedCornerShape(32.dp)).padding(horizontal = 6.dp),
+                .clip(RoundedCornerShape(32.dp)).background(t.raised).border(1.dp, t.line, RoundedCornerShape(32.dp)).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf(Tab.CALENDAR to (Ic.Calendar to "Calendar"), Tab.TIMELINE to (Ic.Timeline to "Timeline"), Tab.LISTS to (Ic.Lists to "Lists"), Tab.MORE to (Ic.More to "More"))
+            listOf(Tab.TODAY to (Ic.Home to "Today"), Tab.CALENDAR to (Ic.Calendar to "Calendar"), Tab.TIMELINE to (Ic.Timeline to "Timeline"), Tab.LISTS to (Ic.Lists to "Lists"), Tab.MORE to (Ic.More to "More"))
                 .forEach { (tb, iconLabel) -> NavItem(iconLabel.first, iconLabel.second, tab == tb, Modifier.weight(1f).testTag("tab-${tb.name.lowercase()}")) { if (tab != tb) { tick(); onTab(tb) } } }
         }
         if (onAdd != null) {
@@ -287,10 +300,13 @@ private fun NavItem(icon: ImageVector, label: String, selected: Boolean, modifie
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
+        // The soft look uses a black pill for the selected tab, like a paper planner's tab divider.
+        val pill = if (t.soft) t.ink else t.accentSoft
+        val iconTint = if (t.soft) t.bg else t.accent
         Box(
-            Modifier.height(30.dp).width(52.dp).clip(RoundedCornerShape(15.dp)).background(if (selected) t.accentSoft else androidx.compose.ui.graphics.Color.Transparent),
+            Modifier.height(30.dp).width(50.dp).clip(RoundedCornerShape(15.dp)).background(if (selected) pill else androidx.compose.ui.graphics.Color.Transparent),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, label, tint = if (selected) t.accent else t.ink2, modifier = Modifier.size(22.dp)) }
+        ) { Icon(icon, label, tint = if (selected) iconTint else t.ink2, modifier = Modifier.size(22.dp)) }
         Text(label, color = if (selected) t.ink else t.ink2, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
     }
 }

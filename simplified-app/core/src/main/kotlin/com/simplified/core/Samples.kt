@@ -32,13 +32,16 @@ object Samples {
             Item(id(), "Interview prep sprint", "🎯", ItemType.EVENT, "personal", today.plusDays(16), endDate = today.plusDays(22), tentative = true,
                 milestones = listOf(Milestone(id(), today.plusDays(22), null, "Mock interview")), createdAt = now, updatedAt = now),
             Item(id(), "Ideas for the weekend", "", ItemType.NOTE, "personal", today.plusDays(3), notes = "Try the new café", createdAt = now, updatedAt = now),
+            Item(id(), "Send the weekly report", "", ItemType.TASK, "work", today, LocalTime.of(18, 0), priority = Priority.MEDIUM, createdAt = now, updatedAt = now),
+            Item(id(), "Morning walk", "", ItemType.TASK, "health", today, done = true, createdAt = now, updatedAt = now),
+            Item(id(), "Call the bank about the card", "", ItemType.TASK, "finance", today.minusDays(2), priority = Priority.HIGH, createdAt = now, updatedAt = now),
         )
         val list = TaskList(
             id(), "Before the trip", "travel", "🧳", listOf("Bookings", "Packing"),
             listOf(
                 ListTask(id(), "Train tickets", "Bookings", today.minusDays(1), done = true),
-                ListTask(id(), "Hotel near the beach", "Bookings", today.plusDays(2)),
-                ListTask(id(), "Travel insurance", "Bookings", today.plusDays(5)),
+                ListTask(id(), "Hotel near the beach", "Bookings", today.plusDays(2), priority = Priority.HIGH),
+                ListTask(id(), "Travel insurance", "Bookings", today.plusDays(5), priority = Priority.MEDIUM),
                 ListTask(id(), "Sunscreen and hats", "Packing", tripStart.minusDays(1)),
                 ListTask(id(), "Chargers", "Packing"),
             ), now,
@@ -46,7 +49,7 @@ object Samples {
         val list2 = TaskList(
             id(), "December admin", "finance", "🗂️", emptyList(),
             listOf(
-                ListTask(id(), "Submit investment proofs", due = today.plusDays(6)),
+                ListTask(id(), "Submit investment proofs", due = today, priority = Priority.HIGH),
                 ListTask(id(), "Renew health policy", due = today.plusDays(12), remind = true),
                 ListTask(id(), "Update budget sheet", done = true),
             ), now,

@@ -43,6 +43,8 @@ import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -66,6 +68,8 @@ object Ic {
     val Back = Icons.AutoMirrored.Rounded.ArrowBack
     val Check = Icons.Rounded.Check
     val Today = Icons.Outlined.Today
+    val Home = Icons.Outlined.WbSunny
+    val Forward = Icons.AutoMirrored.Rounded.ArrowForward
     val Filter = Icons.Outlined.FilterList
     val Left = Icons.Rounded.ChevronLeft
     val Right = Icons.Rounded.ChevronRight

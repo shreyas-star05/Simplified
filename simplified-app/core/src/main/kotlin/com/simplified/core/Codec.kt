@@ -75,6 +75,7 @@ object Codec {
         put("updatedAt", it.updatedAt)
         if (it.sync.eventId != null) put("eventId", it.sync.eventId)
         if (it.sync.pushedHash.isNotEmpty()) put("pushedHash", it.sync.pushedHash)
+        putIf("priority", it.priority.name.lowercase(), it.priority == Priority.NONE)
     }
 
     fun itemFromMap(m: Map<String, Any?>): Item? {
@@ -105,6 +106,7 @@ object Codec {
             createdAt = m.l("createdAt", 0),
             updatedAt = m.l("updatedAt", 0),
             sync = SyncMeta(m.lOrNull("eventId"), m.s("pushedHash")),
+            priority = m.e("priority", Priority.NONE),
         )
     }
 
@@ -142,13 +144,14 @@ object Codec {
         if (t.notes.isNotEmpty()) put("notes", t.notes)
         if (t.done) put("done", true)
         if (t.remind) put("remind", true)
+        if (t.priority != Priority.NONE) put("priority", t.priority.name.lowercase())
     }
 
     fun taskFromMap(m: Map<String, Any?>): ListTask? {
         val text = m.s("text").trim().ifEmpty { return null }
         return ListTask(
             m.s("id").ifEmpty { Defaults.newId() }, text, m.s("section"), Dates.parseDate(m["due"] as? String),
-            Dates.parseTime(m["dueTime"] as? String), m.s("notes"), m.b("done"), m.b("remind"),
+            Dates.parseTime(m["dueTime"] as? String), m.s("notes"), m.b("done"), m.b("remind"), m.e("priority", Priority.NONE),
         )
     }
 
@@ -167,7 +170,7 @@ object Codec {
 
     // ---------- settings ----------
     fun settingsToMap(s: Settings): Map<String, Any?> = linkedMapOf(
-        "theme" to s.theme.name.lowercase(), "accent" to s.accent, "font" to s.font, "textScale" to s.textScale.toDouble(),
+        "theme" to s.theme.name.lowercase(), "look" to s.look.name.lowercase(), "startScreen" to s.startScreen.name.lowercase(), "accent" to s.accent, "font" to s.font, "textScale" to s.textScale.toDouble(),
         "density" to s.density.name.lowercase(), "roundness" to s.roundness.name.lowercase(),
         "weekStart" to s.weekStart, "defaultView" to s.defaultView.name.lowercase(), "monthStyle" to s.monthStyle.name.lowercase(),
         "monthMaxItems" to s.monthMaxItems, "multiDayAsLines" to s.multiDayAsLines, "cutLinesToHour" to s.cutLinesToHour,
@@ -190,7 +193,7 @@ object Codec {
         if (m == null) return Settings()
         val d = Settings()
         return Settings(
-            theme = m.e("theme", d.theme), accent = m.s("accent", d.accent), font = m.s("font", d.font),
+            theme = m.e("theme", d.theme), look = m.e("look", d.look), startScreen = m.e("startScreen", d.startScreen), accent = m.s("accent", d.accent), font = m.s("font", d.font),
             textScale = m.f("textScale", d.textScale).coerceIn(0.8f, 1.4f), density = m.e("density", d.density),
             roundness = m.e("roundness", d.roundness), weekStart = m.i("weekStart", d.weekStart).let { if (it in 1..7) it else 1 },
             defaultView = m.e("defaultView", d.defaultView), monthStyle = m.e("monthStyle", d.monthStyle),
@@ -233,6 +236,7 @@ object Codec {
                 if (d.sync.calendarId != null) put("calendarId", d.sync.calendarId)
             },
             "holidaysSeeded" to d.holidaysSeeded,
+            "dayNames" to d.dayNames.entries.sortedBy { it.key }.map { linkedMapOf("date" to Dates.dateStr(it.key), "name" to it.value) },
         ),
     )
 
@@ -251,6 +255,11 @@ object Codec {
             pendingRowDeletes = m.longs("pendingRowDeletes").toSet(),
             sync = SyncState(sync?.l("lastSyncAt", 0) ?: 0, sync?.s("lastResult") ?: "", sync?.lOrNull("calendarId")),
             holidaysSeeded = m.i("holidaysSeeded", 0),
+            dayNames = m.objs("dayNames").mapNotNull { x ->
+                val day = Dates.parseDate(x["date"] as? String) ?: return@mapNotNull null
+                val name = x.s("name").trim().take(40)
+                if (name.isEmpty()) null else day to name
+            }.toMap(),
         )
     }
 }

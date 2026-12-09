@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simplified.app.R
+import com.simplified.core.Look
 import com.simplified.core.Roundness
 import com.simplified.core.Settings
 import com.simplified.core.ThemeMode
@@ -76,6 +77,8 @@ data class Tones(
     val season: Color,
     val success: Color,
     val danger: Color,
+    /** The warm "soft" look: shadowed cards without borders and black pills for selection. */
+    val soft: Boolean = false,
 ) {
     /** Category colours are tuned for light backgrounds; lift them on dark ones. */
     fun cat(argb: Long): Color {
@@ -106,7 +109,8 @@ val LocalUi = staticCompositionLocalOf {
     Ui(16.dp, 10.dp, 52.dp, 20.dp, 12.dp, 15.dp, 10f, true, true, FontFamily.Default, FontFamily.Default)
 }
 
-fun tonesFor(dark: Boolean, black: Boolean, accentArgb: Long, dynamic: ColorScheme?): Tones {
+fun tonesFor(dark: Boolean, black: Boolean, accentArgb: Long, dynamic: ColorScheme?, soft: Boolean = false): Tones {
+    if (soft && !black) return softTones(dark, dynamic?.primary ?: Color(accentArgb))
     val accent = dynamic?.primary ?: Color(accentArgb)
     val bg = when {
         black -> Color(0xFF000000)
@@ -149,6 +153,33 @@ fun tonesFor(dark: Boolean, black: Boolean, accentArgb: Long, dynamic: ColorSche
         season = if (dark) Color(0xFF5C5C66) else Color(0xFFB4B4BC),
         success = if (dark) Color(0xFF6BD49A) else Color(0xFF1E8E52),
         danger = if (dark) Color(0xFFFF7A7A) else Color(0xFFC62828),
+    )
+}
+
+/** Warm paper tones: greige page, near-white cards, brown-black ink. */
+private fun softTones(dark: Boolean, accent: Color): Tones {
+    val surface = if (dark) Color(0xFF201D1A) else Color(0xFFFBF9F6)
+    return Tones(
+        dark = dark,
+        bg = if (dark) Color(0xFF161412) else Color(0xFFECE7E1),
+        surface = surface,
+        raised = if (dark) Color(0xFF292521) else Color(0xFFFFFFFF),
+        sunken = if (dark) Color(0xFF1B1916) else Color(0xFFE6E0D9),
+        line = if (dark) Color(0xFF34302A) else Color(0xFFE2DBD2),
+        ink = if (dark) Color(0xFFF2EEE9) else Color(0xFF1E1B18),
+        ink2 = if (dark) Color(0xFFADA59C) else Color(0xFF6F6861),
+        ink3 = if (dark) Color(0xFF79726A) else Color(0xFFA49C93),
+        accent = accent,
+        onAccent = if (accent.luminance() > 0.55f) Color(0xFF1E1B18) else Color.White,
+        accentSoft = lerp(surface, accent, if (dark) 0.22f else 0.12f),
+        holiday = if (dark) Color(0xFF33161A) else Color(0xFFFBE6E6),
+        holidayInk = if (dark) Color(0xFFFF8A94) else Color(0xFFC21F35),
+        leave = if (dark) Color(0xFF3A2A14) else Color(0xFFFCEBD6),
+        leaveInk = if (dark) Color(0xFFF3AE62) else Color(0xFFB8620F),
+        season = if (dark) Color(0xFF5E5850) else Color(0xFFBDB3A8),
+        success = if (dark) Color(0xFF7FD3A0) else Color(0xFF2F8A57),
+        danger = if (dark) Color(0xFFFF8A80) else Color(0xFFC0392B),
+        soft = true,
     )
 }
 
@@ -218,10 +249,10 @@ fun SimplifiedTheme(s: Settings, content: @Composable () -> Unit) {
     val dark = isDarkFor(s.theme)
     val black = s.theme == ThemeMode.BLACK
     val ctx = LocalContext.current
-    val tones = remember(dark, black, s.accent) {
+    val tones = remember(dark, black, s.accent, s.look) {
         val acc = accentFor(s.accent)
         val dyn = if (s.accent == "wallpaper") runCatching { dynamicScheme(ctx, dark) }.getOrNull() else null
-        tonesFor(dark, black, if (dark) acc.dark else acc.light, dyn)
+        tonesFor(dark, black, if (dark) acc.dark else acc.light, dyn, soft = s.look == Look.SOFT)
     }
     val bodyFamily = remember(s.font) { family(s.font, wide = false) }
     val wideFamily = remember(s.font) { family(s.font, wide = true) }

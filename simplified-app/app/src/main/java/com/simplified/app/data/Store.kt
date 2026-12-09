@@ -16,6 +16,7 @@ import com.simplified.core.Mask
 import com.simplified.core.Masker
 import com.simplified.core.Settings
 import com.simplified.core.TaskList
+import com.simplified.core.Today
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -230,6 +231,21 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     fun removeMask(real: String) = update { d -> d.copy(masks = d.masks.filter { it.real != real }) }
 
     fun settings(f: (Settings) -> Settings) = update { d -> d.copy(settings = f(d.settings)) }
+
+    // ------------------------------------------------------------------ Today
+
+    /** Names a day ("Home day", "Pune trip"). A blank name goes back to the automatic one. */
+    fun setDayName(day: LocalDate, name: String?) = update { d -> Today.withDayName(d, day, name) }
+
+    /** Moves every unfinished earlier task to [today] and returns what it was, for undo. */
+    fun moveCarriedToToday(today: LocalDate): AppData {
+        val before = _data.value
+        update { d -> Today.moveCarriedToToday(d, today, System.currentTimeMillis()) }
+        return before
+    }
+
+    /** Puts items and lists back the way they were (undo for "Move all to today"). */
+    fun restoreItemsAndLists(before: AppData) = update { d -> d.copy(items = before.items, lists = before.lists) }
 
     // ------------------------------------------------------------------ bulk
 

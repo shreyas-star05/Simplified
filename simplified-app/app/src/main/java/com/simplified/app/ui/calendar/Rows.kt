@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simplified.app.ui.components.Ic
 import com.simplified.app.ui.components.Tag
+import com.simplified.app.ui.components.priorityColor
 import com.simplified.app.ui.components.rememberTick
 import com.simplified.app.ui.theme.LocalTones
 import com.simplified.app.ui.theme.LocalUi
@@ -46,6 +47,7 @@ import com.simplified.core.Dates
 import com.simplified.core.ItemType
 import com.simplified.core.LayerEntry
 import com.simplified.core.LayerKind
+import com.simplified.core.Priority
 import com.simplified.core.Recurrence
 import com.simplified.core.Source
 import java.time.LocalDate
@@ -67,6 +69,7 @@ fun EntryRow(row: AgendaRow, data: AppData, onOpen: () -> Unit, onToggle: () -> 
     var timeText: Pair<String, String>? = null
     var sideLabel = ""
     var claude = false
+    var priority = Priority.NONE
     when (row) {
         is AgendaRow.Entry -> {
             val it = row.occ.item
@@ -78,6 +81,7 @@ fun EntryRow(row: AgendaRow, data: AppData, onOpen: () -> Unit, onToggle: () -> 
             done = isTask && it.isDoneOn(row.date)
             tentative = it.tentative
             claude = it.source == Source.CLAUDE
+            priority = it.priority
             val shown = row.shownTime()
             if (shown != null) timeText = Dates.timeParts(shown, s.use24h)
             sideLabel = when {
@@ -103,6 +107,7 @@ fun EntryRow(row: AgendaRow, data: AppData, onOpen: () -> Unit, onToggle: () -> 
             color = t.cat(cat.color)
             isTask = true
             done = task.done
+            priority = task.priority
             emoji = l.emoji
             sideLabel = "Due"
             task.dueTime?.let { timeText = Dates.timeParts(it, s.use24h) }
@@ -128,6 +133,8 @@ fun EntryRow(row: AgendaRow, data: AppData, onOpen: () -> Unit, onToggle: () -> 
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val pc = if (done) null else priorityColor(priority)
+                if (pc != null) { Box(Modifier.size(8.dp).clip(CircleShape).background(pc)); Spacer(Modifier.width(7.dp)) }
                 if (emoji.isNotEmpty()) { Text(emoji, fontSize = 15.sp); Spacer(Modifier.width(6.dp)) }
                 Text(
                     title, color = if (done) t.ink3 else t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,

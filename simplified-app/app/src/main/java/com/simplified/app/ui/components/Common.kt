@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -79,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simplified.app.ui.theme.LocalTones
 import com.simplified.app.ui.theme.LocalUi
+import com.simplified.core.Priority
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -127,12 +129,52 @@ fun Panel(modifier: Modifier = Modifier, padding: Dp = LocalUi.current.pad, cont
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ui.corner))
-            .background(t.surface)
-            .border(1.dp, t.line, RoundedCornerShape(ui.corner))
+            .softCard(RoundedCornerShape(ui.corner))
             .padding(padding),
         content = content,
     )
+}
+
+/**
+ * A card's background and edge. Classic: a hairline border. Soft (light): no border, a gentle
+ * shadow, so cards float on the warm page. Soft (dark): a faint border, since shadows vanish there.
+ */
+@Composable
+fun Modifier.softCard(shape: androidx.compose.ui.graphics.Shape, color: Color = LocalTones.current.surface): Modifier {
+    val t = LocalTones.current
+    return if (t.soft && !t.dark) this.shadow(10.dp, shape, clip = false, ambientColor = Color(0x14000000), spotColor = Color(0x1F3A2A1A)).clip(shape).background(color)
+    else this.clip(shape).background(color).border(1.dp, t.line, shape)
+}
+
+// ------------------------------------------------------------------ priority
+
+/** The colour of a priority dot, or null for no priority. */
+@Composable
+fun priorityColor(p: Priority): Color? {
+    val t = LocalTones.current
+    return when (p) {
+        Priority.HIGH -> t.danger
+        Priority.MEDIUM -> if (t.dark) Color(0xFFF2BB4F) else Color(0xFFC98A12)
+        Priority.LOW -> if (t.dark) Color(0xFF72B7FF) else Color(0xFF0B63B5)
+        Priority.NONE -> null
+    }
+}
+
+fun priorityName(p: Priority): String = when (p) {
+    Priority.HIGH -> "High"
+    Priority.MEDIUM -> "Medium"
+    Priority.LOW -> "Low"
+    Priority.NONE -> "None"
+}
+
+/** High / Medium / Low / None as chips with coloured dots. */
+@Composable
+fun PriorityChips(selected: Priority, onSelect: (Priority) -> Unit, modifier: Modifier = Modifier) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Priority.HIGH, Priority.MEDIUM, Priority.LOW, Priority.NONE).forEach { p ->
+            Chip(priorityName(p), selected == p, { onSelect(p) }, Modifier.testTag("priority-" + p.name.lowercase()), dot = priorityColor(p))
+        }
+    }
 }
 
 @Composable

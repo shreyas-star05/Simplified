@@ -10,6 +10,22 @@ enum class Freq { NONE, DAILY, WEEKLY, MONTHLY, YEARLY }
 enum class Source { APP, CLAUDE, PHONE, IMPORT }
 enum class LayerKind { HOLIDAY, OFFICE, SEASON, GOAL }
 
+/** How urgent a task is. Shown as a coloured dot; NONE shows nothing. */
+enum class Priority {
+    NONE, LOW, MEDIUM, HIGH;
+
+    companion object {
+        /** Reads "high", "medium", "low" or "none" (and short forms like "h" or "!!!"). Unknown text gives null. */
+        fun parse(v: Any?): Priority? = when ((v as? String)?.trim()?.lowercase()) {
+            "high", "h", "!!!", "urgent" -> HIGH
+            "medium", "med", "m", "!!" -> MEDIUM
+            "low", "l", "!" -> LOW
+            "none", "", "no" -> NONE
+            else -> null
+        }
+    }
+}
+
 data class Repeat(
     val freq: Freq = Freq.NONE,
     val interval: Int = 1,
@@ -49,6 +65,7 @@ data class Item(
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
     val sync: SyncMeta = SyncMeta(),
+    val priority: Priority = Priority.NONE,
 ) {
     val lastDate: LocalDate get() = if (endDate != null && endDate > date) endDate else date
     val isMultiDay: Boolean get() = endDate != null && endDate > date
@@ -90,6 +107,7 @@ data class ListTask(
     val notes: String = "",
     val done: Boolean = false,
     val remind: Boolean = false,
+    val priority: Priority = Priority.NONE,
 )
 
 data class TaskList(
@@ -122,9 +140,16 @@ enum class LineStyle { OUTLINE, FILLED, SOFT }
 enum class CalView { MONTH, WEEK, AGENDA, YEAR }
 enum class TimelineGroup { CATEGORY, LIST, NONE }
 
+/** CLASSIC is the original look; SOFT is warm and paper-like with rounded, shadowed cards. */
+enum class Look { CLASSIC, SOFT }
+
+/** Which screen a fresh launch opens on. */
+enum class StartScreen { TODAY, CALENDAR }
+
 data class Settings(
     // Look
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    val look: Look = Look.CLASSIC,
     val accent: String = "signal",
     val font: String = "archivo",
     val textScale: Float = 1f,
@@ -133,6 +158,7 @@ data class Settings(
     // Calendar
     val weekStart: Int = 1,
     val defaultView: CalView = CalView.MONTH,
+    val startScreen: StartScreen = StartScreen.TODAY,
     val monthStyle: MonthStyle = MonthStyle.AUTO,
     val monthMaxItems: Int = 3,
     val multiDayAsLines: Boolean = true,
@@ -193,6 +219,8 @@ data class AppData(
     val pendingRowDeletes: Set<Long> = emptySet(),
     val sync: SyncState = SyncState(),
     val holidaysSeeded: Int = 0,
+    /** Names you gave to days, like "Home day" or "Pune trip". Days without one get an automatic name. */
+    val dayNames: Map<LocalDate, String> = emptyMap(),
 ) {
     fun category(id: String): Category = categories.firstOrNull { it.id == id } ?: categories.firstOrNull() ?: Defaults.categories().first()
     fun item(id: String): Item? = items.firstOrNull { it.id == id }

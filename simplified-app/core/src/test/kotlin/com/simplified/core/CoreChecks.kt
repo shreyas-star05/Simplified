@@ -25,7 +25,7 @@ object CoreChecks {
 
     fun run(): Pair<Int, List<String>> {
         failures.clear(); count = 0
-        recurrence(); rrules(); layouts(); codec(); sync(); imports(); masking(); reminders(); timeline(); export(); holidayPaste()
+        recurrence(); rrules(); layouts(); codec(); sync(); imports(); masking(); reminders(); timeline(); export(); holidayPaste(); priorities(); today()
         return count to failures.toList()
     }
 
@@ -225,4 +225,84 @@ object CoreChecks {
         val reparsed = ImportCode.parse(code, data, 1)
         check("export code imports back", reparsed.items.isNotEmpty() && reparsed.warnings.isEmpty()) { reparsed.warnings.toString() }
     }
+
+    private fun priorities() {
+        val hi = item("hi", "2026-12-09") { it.copy(type = ItemType.TASK, priority = Priority.HIGH) }
+        val task = ListTask("t1", "Book hotel", due = d("2026-12-10"), priority = Priority.MEDIUM)
+        val data = AppData(items = listOf(hi), lists = listOf(TaskList("l1", "Pre-op", tasks = listOf(task))),
+            settings = Settings(look = Look.SOFT, startScreen = StartScreen.CALENDAR), dayNames = mapOf(d("2026-12-15") to "Pune trip"))
+        val back = Codec.fromJson(Codec.toJson(data))
+        eq("item priority survives", back.items.single().priority, Priority.HIGH)
+        eq("task priority survives", back.lists.single().tasks.single().priority, Priority.MEDIUM)
+        eq("look and home screen survive", back.settings.look to back.settings.startScreen, Look.SOFT to StartScreen.CALENDAR)
+        eq("day names survive", back.dayNames, mapOf(d("2026-12-15") to "Pune trip"))
+        val old = Codec.fromJson("{\"items\":[{\"title\":\"x\",\"date\":\"2026-01-01\",\"type\":\"task\"}],\"settings\":{\"theme\":\"dark\"}}")
+        eq("old files: no priority, classic look, Today first", listOf(old.items.single().priority, old.settings.look, old.settings.startScreen), listOf(Priority.NONE, Look.CLASSIC, StartScreen.TODAY))
+        check("no priority means no key", !Codec.toJson(AppData(items = listOf(item("p", "2026-12-09")))).contains("priority"))
+        eq("priority words", listOf("High", "med", "!", "none", "soon").map { Priority.parse(it) }, listOf(Priority.HIGH, Priority.MEDIUM, Priority.LOW, Priority.NONE, null))
+        val h = SyncLogic.parseHints("Call the clinic\npriority: high\nfrom: Claude", AppData())
+        check("priority hint read and stripped", h.priority == Priority.HIGH && h.notes == "Call the clinic") { h.toString() }
+        val row = SyncLogic.toRow(hi, zone, 60)
+        val kept = SyncLogic.fromRow(CalRow(5, row.title, row.description, row.dtStart, row.dtEnd, row.duration, row.allDay, null, null, false, true, false, "hi"), hi, zone, AppData(), false)
+        eq("phone edit keeps priority", kept.priority, Priority.HIGH)
+        val code = "{\"items\":[{\"title\":\"Call HR\",\"date\":\"2026-12-10\",\"type\":\"task\",\"priority\":\"high\"}],\"lists\":[{\"title\":\"L\",\"tasks\":[{\"text\":\"X\",\"priority\":\"low\"}]}]}"
+        val b = ImportCode.parse(code, AppData(), 1)
+        check("import code reads priority", b.items.single().priority == Priority.HIGH && b.lists.single().tasks.single().priority == Priority.LOW)
+        check("export code writes priority", ImportCode.itemToClaude(hi, AppData())["priority"] == "high")
+    }
+
+    private fun today() {
+        val day = d("2026-12-09") // a Wednesday
+        val a = item("a", "2026-12-09") { it.copy(type = ItemType.TASK, category = "work", done = true) }
+        val b = item("b", "2026-12-09") { it.copy(type = ItemType.TASK, category = "work") }
+        val gym = item("gym", "2026-12-07") { it.copy(type = ItemType.TASK, category = "health", repeat = Repeat(Freq.DAILY), doneOn = setOf(d("2026-12-09"))) }
+        val ev = item("ev", "2026-12-09") { it.copy(category = "family", time = LocalTime.of(20, 0)) }
+        val late = item("late", "2026-12-04") { it.copy(type = ItemType.TASK, category = "finance", time = LocalTime.of(9, 0), priority = Priority.HIGH) }
+        val ancient = item("ancient", "2026-09-01") { it.copy(type = ItemType.TASK) }
+        val doneLate = item("doneLate", "2026-12-05") { it.copy(type = ItemType.TASK, done = true) }
+        val missedRepeat = item("missedRepeat", "2026-12-01") { it.copy(type = ItemType.TASK, repeat = Repeat(Freq.WEEKLY)) }
+        val trip = item("trip", "2026-12-15") { it.copy(time = LocalTime.of(12, 0), endDate = d("2026-12-20"), category = "family",
+            milestones = listOf(Milestone("m", d("2026-12-16"), null, "Admission"))) }
+        val leave = item("leave", "2026-12-12") { it.copy(endDate = d("2026-12-21"), category = "leave") }
+        val list = TaskList("pre", "Pre-op", category = "family", tasks = listOf(
+            ListTask("x1", "Hotel", due = d("2026-12-09")),
+            ListTask("x2", "X-ray", due = d("2026-12-07")),
+            ListTask("x3", "Insurance", due = d("2026-12-11"), done = true),
+        ))
+        val data = AppData(items = listOf(a, b, gym, ev, late, ancient, doneLate, missedRepeat, trip, leave), lists = listOf(list))
+        val index = CalendarIndex(data, d("2026-12-01"), d("2026-12-31"))
+
+        val p = Today.progress(index, day)
+        eq("progress counts tasks and list tasks", p.done to p.total, 2 to 4)
+        eq("progress percent", p.percent, 50)
+        val peb = Today.pebbles(index, day)
+        eq("pebbles: biggest category first", peb.first().categoryId, "work")
+        check("pebbles include event-only categories", peb.any { it.categoryId == "family" })
+        eq("empty day has no pebbles", Today.pebbles(index, d("2026-12-03")).size, 0)
+
+        eq("auto name on a work day", Today.dayName(data, index, day), "Work day")
+        eq("auto name on a weekend", Today.dayName(data, index, d("2026-12-06")), "Day off")
+        eq("a trip names its days", Today.dayName(data, index, d("2026-12-16")), "trip")
+        eq("leave names the day", Today.dayName(data, index, d("2026-12-13")), "On leave")
+        val named = Today.withDayName(data, d("2026-12-15"), "  Pune trip ")
+        eq("your name wins", Today.dayName(named, CalendarIndex(named, d("2026-12-15"), d("2026-12-15")), d("2026-12-15")), "Pune trip")
+        eq("blank name clears", Today.withDayName(named, d("2026-12-15"), " ").dayNames.isEmpty(), true)
+
+        val carried = Today.carriedOver(data, day)
+        eq("carried over: old tasks oldest first", carried.map { it.key }, listOf("i/late", "l/pre/x2"))
+        val moved = Today.moveCarriedToToday(data, day, 99)
+        check("move all keeps time and moves dates", moved.item("late")!!.let { it.date == day && it.time == LocalTime.of(9, 0) && it.updatedAt == 99L })
+        eq("move all moves list due dates", moved.list("pre")!!.tasks.first { it.id == "x2" }.due, day)
+        eq("nothing left to carry", Today.carriedOver(moved, day).size, 0)
+        check("untouched items stay", moved.item("ancient")!!.date == d("2026-09-01") && moved.item("missedRepeat")!!.date == d("2026-12-01"))
+
+        val up = Today.comingUp(index, day, 7)
+        eq("coming up covers the next 7 days (daily gym)", up.map { it.date }, (10..16).map { d("2026-12-%02d".format(it)) })
+        check("coming up hides leave rows but notes leave", up.first { it.date == d("2026-12-12") }.let { u -> u.onLeave && u.rows.none { (it as? AgendaRow.Entry)?.occ?.item?.id == "leave" } })
+        fun tripRows(day: String) = up.first { it.date == d(day) }.rows.count { (it as? AgendaRow.Entry)?.occ?.item?.id == "trip" }
+        check("middle of a trip only shows on a dot day", tripRows("2026-12-15") == 1 && tripRows("2026-12-16") == 1 && Today.comingUp(index, d("2026-12-16"), 1).single().rows.none { (it as? AgendaRow.Entry)?.occ?.item?.id == "trip" })
+        val order = Today.scheduleOrder(index.agendaRows(day)).map { (it as? AgendaRow.Entry)?.occ?.item?.id ?: "task" }
+        eq("timed first, then untimed", order.first(), "ev")
+    }
+
 }
