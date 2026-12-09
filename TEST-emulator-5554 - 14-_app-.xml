@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.simplified.app.SimplifiedTest" tests="8" failures="0" errors="0" skipped="0" time="201.621" timestamp="2026-12-09T18:15:10" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 14" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="a1_screens_light" classname="com.simplified.app.SimplifiedTest" time="35.8" />
+  <testcase name="a2_screens_dark" classname="com.simplified.app.SimplifiedTest" time="24.944" />
+  <testcase name="a3_looks" classname="com.simplified.app.SimplifiedTest" time="6.937" />
+  <testcase name="a4_today" classname="com.simplified.app.SimplifiedTest" time="21.611" />
+  <testcase name="a5_focus_finish_review" classname="com.simplified.app.SimplifiedTest" time="13.561" />
+  <testcase name="a6_widget" classname="com.simplified.app.SimplifiedTest" time="3.226" />
+  <testcase name="b1_phone_calendar_link" classname="com.simplified.app.SimplifiedTest" time="3.198" />
+  <testcase name="c1_reminder_rings" classname="com.simplified.app.SimplifiedTest" time="87.182" />
+</testsuite>
