@@ -21,7 +21,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -109,11 +111,18 @@ class SimplifiedTest {
         Log.i("SimplifiedTest", "shot $name")
     }
 
+    /** Scrolls a row into view and clicks it through its click action: after scrolling it can sit under the floating bottom bar. */
     private fun tapTextScrolled(text: String) {
         rule.waitUntil(5_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithText(text)[0].performScrollTo()
         rule.waitForIdle()
-        rule.onAllNodesWithText(text)[0].performClick()
+        rule.onAllNodesWithText(text)[0].performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
+    /** Clicks by tag through the click action (works even when the bottom bar covers the spot). */
+    private fun click(tag: String) {
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
@@ -266,7 +275,8 @@ class SimplifiedTest {
 
         // The sample focus is "Send the weekly report": ticking the focus ticks the task, with the time kept
         val report = app.store.data.value.items.first { it.title == "Send the weekly report" }
-        tap("focus-check")
+        // The tick box sits inside the card's own tap area, so it's found in the unmerged tree.
+        rule.onNodeWithTag("focus-check", useUnmergedTree = true).performClick()
         rule.waitForIdle()
         val ticked = app.store.data.value.item(report.id)!!
         assertTrue("ticking the focus ticked its task", ticked.done)
@@ -274,14 +284,14 @@ class SimplifiedTest {
         shot("29-today-focus-done")
 
         // Your own words as the focus, then "Add to today's tasks"
-        tap("today-focus")
+        click("today-focus")
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("focus-field").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("focus-field").performTextInput("Pack for Pune")
         shot("30-focus-dialog")
         tap("focus-save")
         assertEquals(DayFocus("Pack for Pune"), app.store.data.value.focus[today])
         shot("31-today-focus-own")
-        tap("focus-add-task")
+        click("focus-add-task")
         val packed = app.store.data.value.items.firstOrNull { it.title == "Pack for Pune" }
         assertNotNull("the focus became a task", packed)
         assertEquals(Priority.HIGH, packed!!.priority)
@@ -301,7 +311,7 @@ class SimplifiedTest {
         rule.runOnUiThread { app.store.settings { it.copy(weekStart = 5) } }
         scrollTodayTo("review-card")
         shot("33-today-review-card")
-        tap("review-card")
+        click("review-card")
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("review-screen").fetchSemanticsNodes().isNotEmpty() }
         assertTrue("the review lists what got done", rule.onAllNodesWithText("Pack for Pune").fetchSemanticsNodes().isNotEmpty())
         shot("34-review")
