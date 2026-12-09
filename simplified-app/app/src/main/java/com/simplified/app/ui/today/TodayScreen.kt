@@ -213,7 +213,7 @@ fun TodayScreen(data: AppData, state: TodayState, today: LocalDate, actions: Act
 
 /** The line under the greeting: how the day stands. */
 private fun subline(today: LocalDate, sel: LocalDate, p: Progress): String {
-    val date = Dates.longDay(today).substringAfter(", ")
+    val date = "${today.dayOfMonth} ${Dates.monthShort(today.monthValue)}"
     return when {
         sel.isAfter(today) -> "Planning ahead · today is $date"
         sel.isBefore(today) -> "Looking back · today is $date"
