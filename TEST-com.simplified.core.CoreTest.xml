@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.simplified.core.CoreTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-09T18:05:04.123Z" hostname="runnervm5g69j" time="0.679">
+  <properties/>
+  <testcase name="allChecksPass" classname="com.simplified.core.CoreTest" time="0.679"/>
+  <system-out><![CDATA[Core checks: 145 run, 0 failed
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
