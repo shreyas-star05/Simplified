@@ -21,9 +21,11 @@
             android:scaleType="fitXY"
             android:src="@drawable/widget_bubble" />
 
+        <!-- match_parent height makes FrameLayout measure its two children again at its own size,
+             so the bubble behind (which has no size of its own) hugs the words. -->
         <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:minHeight="32dp"
             android:orientation="horizontal">

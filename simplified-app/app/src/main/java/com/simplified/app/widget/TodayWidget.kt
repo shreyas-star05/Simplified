@@ -114,12 +114,22 @@ object TodayWidget {
         fun wide(text: String, sp: Float, em: Float = 0.58f): Float = text.length * sp * fs * em
         fun fits(text: String, sp: Float, w: Float, em: Float = 0.58f): Boolean = wide(text, sp, em) <= w
 
-        /** A full bubble: title over time and list, padded 8 (6 when dense); at least 40 for its ring. */
-        fun fullH(dense: Boolean, sub: Boolean): Float {
-            val z = if (dense) 13f else 15f
-            val pad = if (dense) 6f else 8f
-            return max(40f, 2 * pad + lead(z) + if (sub) 4f + lead(z) else 0f)
+        /** Lines that [text] wraps to in [w] (a little wide per letter, so it never guesses too few). */
+        fun linesOf(text: String, sp: Float, w: Float, em: Float = 0.6f): Int {
+            val u = sp * fs * em
+            var k = 1
+            var c = 0f
+            for (word in text.split(' ')) {
+                val ww = word.length * u
+                if (c > 0f && c + u + ww > w) { k++; c = 0f }
+                c += (if (c > 0f) u else 0f) + ww
+                while (c > w) { k++; c -= w }
+            }
+            return k
         }
+
+        /** A one-line bubble ("+N more"), padded 8 (6 when dense); at least 40 high. */
+        fun lineH(dense: Boolean): Float = max(40f, 2 * (if (dense) 6f else 8f) + lead(if (dense) 13f else 15f))
 
         /** A small widget's bubble: one line, at least 32 high. */
         val smallH: Float get() = max(32f, 12f + lead(15f))
@@ -127,6 +137,55 @@ object TodayWidget {
 
     /** How many bubbles of [h] (plus [gap] under each) fit whole in [room]. */
     private fun fitCount(room: Float, h: Float, gap: Float): Int = max(0, floor((room + gap) / (h + gap)).toInt())
+
+    /**
+     * How a full bubble lays out at [bubbleW] wide: the title's lines (2 where the bubble is narrow),
+     * whether "Urgent" sits on its own line (where it would leave the title under 90 dp beside it),
+     * and its height.
+     */
+    private class Shape(val z: Float, val pad: Float, val titleLines: Int, val ownTag: Boolean, val sub: Boolean, val ring: Boolean, val h: Float)
+
+    private fun shape(g: Geo, data: AppData, task: DayTask, bubbleW: Float, dense: Boolean, titles: Boolean): Shape {
+        val z = if (dense) 13f else 15f
+        val pad = if (dense) 6f else 8f
+        val ring = titles
+        val textW = bubbleW - 12f - if (ring) 4f + 38f else 12f
+        val hot = task.priority == Priority.HIGH
+        val tagW = 8f + g.wide("Urgent", z, 0.62f)
+        val ownTag = hot && textW - tagW < 90f
+        val title = if (titles) task.title else timeOnly(data, task)
+        val cap = if (!dense && textW < 160f) 2 else 1
+        val lines = min(cap, g.linesOf(title, z, if (hot && !ownTag) textW - tagW else textW))
+        val sub = titles && subLine(data, task).isNotEmpty()
+        val h = max(40f, 2 * pad + lines * g.lead(z) + (if (ownTag) 4f + g.lead(z) else 0f) + (if (sub) 4f + g.lead(z) else 0f))
+        return Shape(z, pad, lines, ownTag, sub, ring, h)
+    }
+
+    /**
+     * Adds full bubbles while they fit whole in [room], keeping room for a "+N more" bubble when
+     * some are left out.
+     */
+    private fun fullRows(rv: RemoteViews, g: Geo, open: List<DayTask>, room: Float, dense: Boolean, heightOf: (DayTask) -> Float, make: (DayTask?, Int) -> RemoteViews) {
+        rv.removeAllViews(R.id.w_rows)
+        val gap = 8f
+        val moreH = g.lineH(dense)
+        val shown = ArrayList<DayTask>()
+        var used = 0f
+        for ((i, t) in open.withIndex()) {
+            val th = heightOf(t)
+            val left = open.size - i - 1
+            if (used + th + (if (left > 0) gap + moreH else 0f) > room) break
+            shown += t
+            used += th + gap
+        }
+        if (shown.isEmpty() && open.isNotEmpty() && heightOf(open[0]) <= room) {
+            shown += open[0]
+            used += heightOf(open[0]) + gap
+        }
+        shown.forEach { rv.addView(R.id.w_rows, make(it, 0)) }
+        val more = open.size - shown.size
+        if (more > 0 && used + moreH <= room) rv.addView(R.id.w_rows, make(null, more))
+    }
 
     // ---------------------------------------------------------------- the widget
 
@@ -193,6 +252,7 @@ object TodayWidget {
                 c.text(R.id.w_calmr_title, INK)
                 if (regionH >= 2 * g.lead(15f) + 6f && calmNote.isNotBlank()) {
                     rv.setTextViewText(R.id.w_calmr_note, calmNote)
+                    rv.setInt(R.id.w_calmr_note, "setMaxLines", if (regionH >= 3 * g.lead(15f) + 6f) 2 else 1)
                     c.text(R.id.w_calmr_note, SOFT)
                 } else {
                     rv.setViewVisibility(R.id.w_calmr_note, View.GONE)
@@ -235,8 +295,9 @@ object TodayWidget {
                     rv.setViewVisibility(R.id.w_left, View.GONE)
                     rv.setViewPadding(R.id.w_right, 0, g.px(12f), 0, 0)
                     val listH = h - e - max(20f, g.lead(17f)) - 12f - 16f
-                    rows(rv, open, fitCount(listH, g.fullH(false, titles), 8f)) { task, more ->
-                        full(ctx, g, data, today, task, more, false, titles, s.theme)
+                    val bw = w - 32f
+                    fullRows(rv, g, open, listH, false, { shape(g, data, it, bw, false, titles).h }) { task, more ->
+                        full(ctx, g, data, today, task, more, bw, false, titles, s.theme)
                     }
                 } else {
                     val z = if (mode == Mode.LARGE) 34f else 28f
@@ -268,9 +329,11 @@ object TodayWidget {
                 val lh = h - e - headH - 16f - 16f
                 if (n == 0) calm(lw, lh)
                 else {
-                    val dense = (n >= 3 && lh >= 3 * g.fullH(true, titles) + 16f) || lh < 2 * g.fullH(false, titles) + 8f
-                    rows(rv, open, fitCount(lh, g.fullH(dense, titles), 8f)) { task, more ->
-                        full(ctx, g, data, today, task, more, dense, titles, s.theme)
+                    // 13 where three fit with air, or where two don't fit at 15.
+                    fun tallest(d: Boolean) = open.take(3).maxOf { shape(g, data, it, lw, d, titles).h }
+                    val dense = (n >= 3 && lh >= 3 * tallest(true) + 16f) || lh < 2 * tallest(false) + 8f
+                    fullRows(rv, g, open, lh, dense, { shape(g, data, it, lw, dense, titles).h }) { task, more ->
+                        full(ctx, g, data, today, task, more, lw, dense, titles, s.theme)
                     }
                 }
             }
@@ -283,7 +346,10 @@ object TodayWidget {
                 rv.setTextViewText(R.id.w_label2, "Today")
                 c.text(R.id.w_label2, SOFT)
                 c.tint(R.id.w_icon2, SOFT)
-                val sideW = min(w * 0.45f, 180f) - e
+                // The left column is as wide as the count needs (at most 45 % of the widget), the
+                // rest goes to the bubbles.
+                val need = maxOf(g.wide(heroLine, 28f, 0.56f), 26f + g.wide("Today", 15f), if (urgent > 0) g.wide(hotLine, 15f) else 0f) + 4f
+                val sideW = need.coerceIn(80f, min(w * 0.45f, 180f) - e)
                 rv.setViewLayoutWidth(R.id.w_left, sideW, dp)
                 // The count and "to go" on one line: smaller where the column is narrow.
                 val z = listOf(28f, 24f, 20f).firstOrNull { g.fits(heroLine, it, sideW, 0.56f) } ?: 17f
@@ -296,8 +362,8 @@ object TodayWidget {
                 val lw = w - e - sideW - 12f - 16f
                 val lh = h - e - (e - 8f)
                 if (n == 0) calm(lw, lh)
-                else rows(rv, open, fitCount(lh, g.fullH(true, titles), 8f)) { task, more ->
-                    full(ctx, g, data, today, task, more, true, titles, s.theme)
+                else fullRows(rv, g, open, lh, true, { shape(g, data, it, lw, true, titles).h }) { task, more ->
+                    full(ctx, g, data, today, task, more, lw, true, titles, s.theme)
                 }
             }
         }
@@ -333,32 +399,40 @@ object TodayWidget {
     /** With titles hidden, a bubble shows only when the task is. */
     private fun timeOnly(data: AppData, task: DayTask): String = task.time?.let { Dates.time(it, data.settings.use24h) } ?: "Any time"
 
-    /** A full bubble: the title and "Urgent" over the time and list, and the tick ring at the end. */
-    private fun full(ctx: Context, g: Geo, data: AppData, today: LocalDate, task: DayTask?, more: Int, dense: Boolean, titles: Boolean, theme: ThemeMode): RemoteViews {
+    /**
+     * A full bubble [bubbleW] wide: the title and "Urgent" (beside it, or under it where both don't
+     * fit) over the time and list, and the tick ring at the end.
+     */
+    private fun full(ctx: Context, g: Geo, data: AppData, today: LocalDate, task: DayTask?, more: Int, bubbleW: Float, dense: Boolean, titles: Boolean, theme: ThemeMode): RemoteViews {
         val r = RemoteViews(ctx.packageName, R.layout.widget_bubble)
         val c = Paint(r, theme)
         val z = if (dense) 13f else 15f
         val pad = if (dense) 6f else 8f
-        listOf(R.id.b_title, R.id.b_tag, R.id.b_sub).forEach { r.setTextViewTextSize(it, TypedValue.COMPLEX_UNIT_SP, z) }
-        r.setViewPadding(R.id.b_body, g.px(12f), g.px(pad), g.px(4f), g.px(pad))
+        listOf(R.id.b_title, R.id.b_tag, R.id.b_tag2, R.id.b_sub).forEach { r.setTextViewTextSize(it, TypedValue.COMPLEX_UNIT_SP, z) }
         r.setOnClickPendingIntent(R.id.b_body, openPending(ctx, today))
         if (task == null) {
+            r.setViewPadding(R.id.b_body, g.px(12f), g.px(pad), g.px(12f), g.px(pad))
             c.tint(R.id.b_bg, BOX)
             r.setTextViewText(R.id.b_title, "+$more more")
             c.text(R.id.b_title, SOFT)
             r.setContentDescription(R.id.b_body, "$more more, open Today")
             return r
         }
+        val sh = shape(g, data, task, bubbleW, dense, titles)
+        // Without the ring the words keep 12 from the bubble's end.
+        r.setViewPadding(R.id.b_body, g.px(12f), g.px(pad), g.px(if (sh.ring) 4f else 12f), g.px(pad))
         val hot = task.priority == Priority.HIGH
         val ink = if (hot) ON_ACCENT else INK
         val soft = if (hot) ON_ACCENT else SOFT
         c.tint(R.id.b_bg, if (hot) ACCENT else BOX)
         val title = if (titles) task.title else timeOnly(data, task)
         r.setTextViewText(R.id.b_title, title)
+        r.setInt(R.id.b_title, "setMaxLines", sh.titleLines)
         c.text(R.id.b_title, ink)
         if (hot) {
-            r.setViewVisibility(R.id.b_tag, View.VISIBLE)
-            c.text(R.id.b_tag, ink)
+            val tag = if (sh.ownTag) R.id.b_tag2 else R.id.b_tag
+            r.setViewVisibility(tag, View.VISIBLE)
+            c.text(tag, ink)
         }
         val sub = if (titles) subLine(data, task) else ""
         if (sub.isNotEmpty()) {

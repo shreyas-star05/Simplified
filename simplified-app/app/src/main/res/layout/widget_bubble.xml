@@ -71,6 +71,20 @@
                         android:visibility="gone" />
                 </LinearLayout>
 
+                <!-- "Urgent" on its own line, where it doesn't fit beside the title -->
+                <TextView
+                    android:id="@+id/b_tag2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/widget_urgent"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/b_sub"
                     android:layout_width="match_parent"

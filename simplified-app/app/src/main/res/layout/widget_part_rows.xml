@@ -117,7 +117,7 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:textSize="15sp" />
         </LinearLayout>
     </LinearLayout>
