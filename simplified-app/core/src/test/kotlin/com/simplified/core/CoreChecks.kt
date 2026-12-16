@@ -344,6 +344,8 @@ object CoreChecks {
         val p = Today.progress(index, day)
         eq("day tasks are the ones progress counts", tasks.size to tasks.count { it.done }, p.total to p.done)
         eq("open first (timed, then by priority), done last", tasks.map { it.key }, listOf("i/b", "i/c", "i/gym", "l/pre/x1", "i/a"))
+        eq("widget bubbles: open only, high priority first", Today.widgetTasks(index, day).map { it.key }, listOf("i/c", "i/b", "i/gym", "l/pre/x1"))
+        eq("widget bubbles: a ticked task leaves", Today.widgetTasks(CalendarIndex(Ops.setDoneByKey(data, "i/b", day, true, 1), day, day), day).map { it.key }, listOf("i/c", "i/gym", "l/pre/x1"))
 
         // ---- ticking keeps the time it happened
         val ticked = Ops.toggleItem(data, "c", day, 500)

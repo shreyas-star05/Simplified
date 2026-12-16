@@ -10,13 +10,14 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
-        android:src="@drawable/widget_bg" />
+        android:src="@drawable/widget_bg"
+        android:tint="#FF5B3FE0" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
         android:text="@string/widget_loading"
-        android:textColor="#FF63636B"
-        android:textSize="13sp" />
+        android:textColor="#FFE3DDFF"
+        android:textSize="15sp" />
 </FrameLayout>

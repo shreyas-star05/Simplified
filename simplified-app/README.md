@@ -4,7 +4,8 @@ A calendar for Android, built around how Shreyas plans: multi-day plans as one o
 dots for key moments, leave as a light tint, holidays and seasons as layers, lists whose dated tasks
 land on the calendar, and a light Gantt-style timeline. It opens on Today: a greeting, the day's one
 focus, pebbles that fill as tasks get done (green near the end), and a Friday review of the week to
-send to Claude. A home-screen widget shows today's tasks with tick boxes. It links with Claude through
+send to Claude. A violet home-screen widget shows how many tasks are left and each open task as a
+speech bubble (high priority ones first, lit in peach), with a ring to tick it. It links with Claude through
 a private "Simplified" calendar on the phone. No internet permission; data is encrypted on the phone.
 
 ## Install

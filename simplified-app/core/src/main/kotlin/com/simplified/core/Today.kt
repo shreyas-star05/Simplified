@@ -87,6 +87,13 @@ object Today {
         )
     }
 
+    /**
+     * The tasks the home-screen widget shows as bubbles: only open ones, high priority first (those
+     * are lit), then the rest in [dayTasks] order (timed by time, then by priority).
+     */
+    fun widgetTasks(index: CalendarIndex, d: LocalDate): List<DayTask> =
+        dayTasks(index, d).filter { !it.done }.sortedBy { if (it.priority == Priority.HIGH) 0 else 1 }
+
     // ------------------------------------------------------------------ focus
 
     fun focusView(data: AppData, index: CalendarIndex, d: LocalDate): FocusView? {

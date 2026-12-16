@@ -33,7 +33,7 @@ fun WidgetPage(data: AppData, actions: Actions) {
     Page("Today widget", onBack = { actions.back() }) {
         Panel {
             Text("Today on your home screen", color = t.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Muted("Today's tasks with tick boxes and how many are done, like 2/4. Tick a task right on the home screen; the count turns green when everything's done. Tap anywhere else to open Today.", Modifier.padding(top = 4.dp))
+            Muted("How many tasks are left today, then each open task as a speech bubble. High priority ones come first, lit in peach. Tick the ring on a bubble to finish it right on the home screen; tap anywhere else to open Today.", Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(14.dp))
             PillButton("Add to home screen", {
                 if (!TodayWidget.requestPin(ctx)) actions.snack("Long-press your home screen, tap Widgets, then find Simplified")
@@ -43,7 +43,7 @@ fun WidgetPage(data: AppData, actions: Actions) {
         SectionTitle("Privacy")
         Panel(padding = 8.dp) {
             SwitchRow("Show task titles", s.widgetTitles, { v -> actions.settings { it.copy(widgetTitles = v) } },
-                subtitle = "The fingerprint lock can't cover your home screen. Off shows only the count.", icon = Ic.Hide)
+                subtitle = "The fingerprint lock can't cover your home screen. Off shows the count and each task's time, without titles.", icon = Ic.Hide)
         }
     }
 }

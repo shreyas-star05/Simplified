@@ -336,18 +336,18 @@ class SimplifiedTest {
         back()
     }
 
-    /** Draws the widget the way a launcher would, and ticks a task from it. */
+    /** Draws the widget the way a launcher would, in each of its layouts, and ticks a task from it. */
     @Test
     fun a6_widget() {
         val density = ctx.resources.displayMetrics.density
-        fun render(name: String, data: AppData, heightDp: Float, night: Boolean): android.view.View {
+        fun render(name: String, data: AppData, widthDp: Float, heightDp: Float, night: Boolean): android.view.View {
             val cfg = android.content.res.Configuration(ctx.resources.configuration).apply {
                 uiMode = (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
                     (if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO)
             }
             val c = ctx.createConfigurationContext(cfg)
-            val views = TodayWidget.buildFor(ctx, data, today, heightDp)
-            val w = (330 * density).toInt()
+            val views = TodayWidget.buildFor(ctx, data, today, widthDp, heightDp)
+            val w = (widthDp * density).toInt()
             val h = (heightDp * density).toInt()
             lateinit var v: android.view.View
             rule.runOnUiThread {
@@ -367,31 +367,44 @@ class SimplifiedTest {
         val base = app.store.data.value.let { it.copy(settings = it.settings.copy(theme = ThemeMode.SYSTEM)) }
         // Every size builds (the launcher picks one)
         assertNotNull(TodayWidget.build(ctx, base, today))
-        render("40-widget-light", base, 280f, night = false)
-        render("41-widget-dark", base, 280f, night = true)
-        render("42-widget-small", base, 110f, night = false)
-        render("43-widget-tall", base, 420f, night = false)
-        render("44-widget-soft", base.copy(settings = base.settings.copy(look = Look.SOFT)), 280f, night = false)
-        render("45-widget-count-only", base.copy(settings = base.settings.copy(widgetTitles = false)), 280f, night = false)
+        // A busier day, so the bubbles fill and "+N more" shows
+        val busy = base.copy(items = base.items + (1..6).map { i ->
+            Item("busy$i", listOf("Review the S&OP deck", "Call the plumber about the leak", "Gym", "Pay the electricity bill", "Reply to the landlord", "Plan the weekend")[i - 1],
+                type = ItemType.TASK, category = "personal", date = today, time = if (i % 2 == 0) LocalTime.of(9 + i, 30) else null,
+                priority = if (i == 2) Priority.HIGH else Priority.NONE)
+        })
+        render("40-widget-wide-light", base, 330f, 200f, night = false)
+        render("41-widget-wide-dark", base, 330f, 200f, night = true)
+        render("42-widget-small", busy, 180f, 200f, night = false)
+        render("43-widget-tall", busy, 180f, 420f, night = false)
+        render("44-widget-large", busy, 330f, 420f, night = false)
+        render("45-widget-flat", busy, 330f, 110f, night = false)
+        render("46-widget-wide-busy", busy, 330f, 200f, night = true)
+        render("47-widget-titles-hidden", base.copy(settings = base.settings.copy(widgetTitles = false)), 330f, 280f, night = false)
+        render("48-widget-small-short", base, 180f, 110f, night = false)
 
-        // Tick the first task from the widget: it goes through the real tap, intent and receiver
-        val first = Today.dayTasks(CalendarIndex(base, today, today), today).first { !it.done }
-        val v = render("46-widget-before-tick", base, 280f, night = false)
+        // Tick the first bubble's ring: it goes through the real tap, intent and receiver, and the bubble leaves
+        val first = Today.widgetTasks(CalendarIndex(base, today, today), today).first()
+        val v = render("49-widget-before-tick", base, 330f, 280f, night = false)
         rule.runOnUiThread {
             val rows = v.findViewById<android.view.ViewGroup>(R.id.w_rows)
-            rows.getChildAt(0).findViewById<android.view.View>(R.id.r_check).performClick()
+            rows.getChildAt(0).findViewById<android.view.View>(R.id.b_tick).performClick()
         }
         rule.waitUntil(10_000) { Today.dayTasks(CalendarIndex(app.store.data.value, today, today), today).first { it.key == first.key }.done }
         val after = app.store.data.value
-        render("47-widget-after-tick", after.copy(settings = after.settings.copy(theme = ThemeMode.SYSTEM)), 280f, night = false)
+        assertTrue("a ticked task leaves the bubbles", Today.widgetTasks(CalendarIndex(after, today, today), today).none { it.key == first.key })
+        render("50-widget-after-tick", after.copy(settings = after.settings.copy(theme = ThemeMode.SYSTEM)), 330f, 280f, night = false)
 
-        // All done: the count turns green
+        // All done: one peach bubble with a tick
         rule.runOnUiThread {
             Today.dayTasks(CalendarIndex(app.store.data.value, today, today), today).filter { !it.done }.forEach { app.store.setDone(it.key, today, true) }
         }
         rule.waitForIdle()
-        val done = app.store.data.value
-        render("48-widget-all-done", done.copy(settings = done.settings.copy(theme = ThemeMode.SYSTEM)), 280f, night = true)
+        val done = app.store.data.value.let { it.copy(settings = it.settings.copy(theme = ThemeMode.SYSTEM)) }
+        render("51-widget-all-done", done, 330f, 420f, night = true)
+        render("52-widget-all-done-small", done, 180f, 200f, night = false)
+        render("53-widget-all-done-wide", done, 330f, 200f, night = false)
+        render("54-widget-nothing-today", done.copy(items = done.items.filter { it.type != ItemType.TASK }, lists = emptyList()), 180f, 420f, night = false)
     }
 
     @Test
