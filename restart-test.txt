@@ -1,0 +1,106 @@
+Installed on 1 device.
+Starting: Intent { cmp=com.dusk.lab/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: com.dusk.lab/.MainActivity
+TotalTime: 1893
+WaitTime: 1897
+Complete
+before restart:
+{"alarms":[{"id":1,"label":"restart test","api":"idle","scheduledAt":1798139552700,"note":"","reschedules":0},{"id":2,"label":"restart test","api":"clock","scheduledAt":1798139612700,"note":"","reschedules":0}],"events":[]}
+alarms the system holds for the app before restart:
+    RTC_WAKEUP #9: Alarm{489a9c1 type 0 origWhen 1798139552700 whenElapsed 915650 com.dusk.lab}
+      tag=*walarm*:com.dusk.lab.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-24 19:12:32.700 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+7m53s805ms app_standby=-6s184ms device_idle=-- battery_saver=-6s184ms tare=-6s184ms
+      whenElapsed=+7m53s805ms maxWhenElapsed=+7m53s805ms
+      operation=PendingIntent{c9c4566: PendingIntentRecord{e92d0a7 com.dusk.lab broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    ELAPSED #10: Alarm{83fe954 type 3 origWhen 968234 whenElapsed 968234 com.google.android.configupdater}
+      tag=*alarm*:com.google.android.configupdater.DELAYED_FLAG_COMMIT
+--
+    RTC_WAKEUP #11: Alarm{991d043 type 0 origWhen 1798139612700 whenElapsed 975651 com.dusk.lab}
+      tag=*walarm*:com.dusk.lab.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-24 19:13:32.700 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+8m53s806ms app_standby=-6s172ms device_idle=-- battery_saver=-- tare=-6s172ms
+      whenElapsed=+8m53s806ms maxWhenElapsed=+8m53s806ms
+--
+        showIntent=PendingIntent{75c46c0: PendingIntentRecord{858cff9 com.dusk.lab startActivity}}
+      operation=PendingIntent{c49b3e: PendingIntentRecord{af72d9f com.dusk.lab broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=301, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    ELAPSED #12: Alarm{31f0eec type 3 origWhen 1832163 whenElapsed 1832163 android}
+app state before restart:
+stopped=false notLaunched=false
+restarting the emulator at 19:04:54
+booted 47s after scheduling
+start-up handler ran: 1, 58s after scheduling
+alarms the system holds for the app after restart:
+    RTC_WAKEUP #8: Alarm{943e5e8 type 0 origWhen 1798139552700 whenElapsed 454957 com.dusk.lab}
+      tag=*walarm*:com.dusk.lab.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-24 19:12:32.700 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+7m0s559ms app_standby=-461ms device_idle=-- battery_saver=-461ms tare=-461ms
+      whenElapsed=+7m0s559ms maxWhenElapsed=+7m0s559ms
+      operation=PendingIntent{b65c401: PendingIntentRecord{5d2f2a6 com.dusk.lab broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    RTC_WAKEUP #9: Alarm{32414e7 type 0 origWhen 1798139612700 whenElapsed 514956 com.dusk.lab}
+      tag=*walarm*:com.dusk.lab.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-24 19:13:32.700 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+8m0s558ms app_standby=-453ms device_idle=-- battery_saver=-- tare=-453ms
+      whenElapsed=+8m0s558ms maxWhenElapsed=+8m0s558ms
+--
+        showIntent=PendingIntent{6657894: PendingIntentRecord{a699f3d com.dusk.lab startActivity}}
+      operation=PendingIntent{3ab9332: PendingIntentRecord{1931883 com.dusk.lab broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=301, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    ELAPSED_WAKEUP #10: Alarm{56b8a00 type 2 origWhen 615787 whenElapsed 615787 android}
+      tag=*walarm*:DeviceIdleController.motion
+--
+  Next wake from idle: Alarm{32414e7 type 0 origWhen 1798139612700 whenElapsed 514956 com.dusk.lab}
+app state:
+stopped=false notLaunched=false
+after restart:
+{"alarms":[{"id":1,"label":"restart test","api":"idle","scheduledAt":1798139552700,"note":"","reschedules":2,"firedAt":1798139552707},{"id":2,"label":"restart test","api":"clock","scheduledAt":1798139612700,"note":"","reschedules":2,"firedAt":1798139612703}],"events":["Thu 24 Dec 19:05:31  restart, before unlock","Thu 24 Dec 19:05:37  restart, after unlock"]}
+log lines from the app and boot broadcasts:
+12-24 19:05:27.970   870   870 D ONSAutoboot: Received android.intent.action.LOCKED_BOOT_COMPLETED
+12-24 19:05:28.247   514   514 D FastPairService: onReceive: ACTION_BOOT_COMPLETED.
+12-24 19:05:30.335   514   542 I ActivityManager: Start proc 2704:com.dusk.lab/u0a194 for broadcast {com.dusk.lab/com.dusk.lab.reminders.BootReceiver}
+12-24 19:05:31.414  2704  2704 I DuskLab : BootReceiver: restart, before unlock
+12-24 19:05:33.738   514  2242 I BroadcastQueue: BOOT_COMPLETED_BROADCAST_COMPLETION_LATENCY_REPORTED action:android.intent.action.LOCKED_BOOT_COMPLETED dispatchLatency:39 completeLatency:13564 dispatchRealLatency:39 completeRealLatency:13564 receiversSize:7 userId:0 userType:android.os.usertype.full.SYSTEM
+12-24 19:05:33.797   714   714 D DLObserver: onReceive(); android.intent.action.BOOT_COMPLETED
+12-24 19:05:34.770  2881  2881 I DialerDialerBootReceiver: com.android.dialer.bootreceiver.DialerBootReceiver.onReceive:29 received ACTION_BOOT_COMPLETED
+12-24 19:05:34.990   870   870 I ImsResolver: Received BOOT_COMPLETED
+12-24 19:05:35.129   870   870 I VvmSimStateTracker: android.intent.action.BOOT_COMPLETED
+12-24 19:05:36.091   876   876 D BootBroadcastReceiver: refresh periodic job from action=android.intent.action.BOOT_COMPLETED
+12-24 19:05:36.102  1043  1043 D CellBroadcastReceiver: onReceive Intent { act=android.intent.action.BOOT_COMPLETED flg=0x89000010 cmp=com.google.android.cellbroadcastreceiver/com.android.cellbroadcastreceiver.CellBroadcastReceiver (has extras) }
+12-24 19:05:36.732  2881  2881 I DialerVoicemailPowerCycleReceiver: com.android.voicemail.VoicemailPowerCycleReceiver.onReceive:42 onReceive with intent action: android.intent.action.BOOT_COMPLETED
+12-24 19:05:37.166  2613  2613 D WM-RescheduleReceiver: Received intent Intent { act=android.intent.action.BOOT_COMPLETED flg=0x89000010 cmp=com.google.android.devicelockcontroller/androidx.work.impl.background.systemalarm.RescheduleReceiver (has extras) }
+12-24 19:05:37.884  1134  1134 D SafetyLabelChangesJobService: Received broadcast with intent action 'android.intent.action.BOOT_COMPLETED'
+12-24 19:05:37.963  2704  2704 I DuskLab : BootReceiver: restart, after unlock
+12-24 19:05:38.181  1575  2716 W gle.android.gms: Long monitor contention with owner [com.google.android.gms.chimera.container.intentoperation.GmsIntentOperationChimeraService-Executor] processing com.google.android.gms.common.config.PhenotypeRegistrationOperation for action android.intent.action.BOOT_COMPLETED (2784) at android.content.SharedPreferences android.app.ContextImpl.getSharedPreferences(java.io.File, int)(ContextImpl.java:609) waiters=0 in android.content.SharedPreferences android.app.ContextImpl.getSharedPreferences(java.lang.String, int) for 294ms
+12-24 19:05:38.412  3137  3137 D HeapDumpReceiver: onReceive(): Intent { act=android.intent.action.BOOT_COMPLETED flg=0x89000010 cmp=com.android.shell/.HeapDumpReceiver (has extras) }
+12-24 19:05:38.995  1519  1519 I GnpSdk  : [ChimeBroadcastReceiver] Intent received for action [android.intent.action.BOOT_COMPLETED] package [com.google.android.googlequicksearchbox].
+12-24 19:05:38.998  1519  1519 I GnpSdk  : [ChimeBroadcastReceiver] Validation OK for action [android.intent.action.BOOT_COMPLETED].
+12-24 19:05:39.001  1519  2206 I GnpSdk  : [ChimeBroadcastReceiver] Executing action in BroadcastReceiver [android.intent.action.BOOT_COMPLETED].
+12-24 19:05:39.061  1519  1519 I A       : Intent { act=android.intent.action.BOOT_COMPLETED flg=0x89000010 cmp=com.google.android.googlequicksearchbox/com.google.android.apps.search.assistant.platform.contexttrigger.impl.ContextTriggerBroadcastReceiver_Receiver (has extras) }
+12-24 19:05:41.135  3418  3418 I GH.FzeroReceiver: Handling intent android.intent.action.BOOT_COMPLETED
+12-24 19:05:41.259  3259  3259 W kch     : [Gmail] ExchangeUpgradeReceiver: ExchangeUpgradeReceiver: action=android.intent.action.BOOT_COMPLETED data=null [CONTEXT android_log_tag="EasBundling" ]
+12-24 19:05:41.469  3484  3484 W BatteryWidgetBootBroadcastReceiver: onReceive: Intent { act=android.intent.action.BOOT_COMPLETED flg=0x89000010 cmp=com.google.android.settings.intelligence/.modules.batterywidget.impl.BatteryWidgetBootBroadcastReceiver (has extras) }
+12-24 19:05:41.600   514  2175 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.messaging; callingUid: 10130; uidState: BFGS; uidBFSL: [BFSL]; intent: Intent { cmp=com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService (has extras) }; code:PROC_STATE_BFGS; tempAllowListReason:<49d8337 android.intent.action.BOOT_COMPLETED/u0,reasonCode:BOOT_COMPLETED,duration:20000,callingUid:1000>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-24 19:05:41.988   514  2319 I BroadcastQueue: BOOT_COMPLETED_BROADCAST_COMPLETION_LATENCY_REPORTED action:android.intent.action.BOOT_COMPLETED dispatchLatency:-23327 completeLatency:20918 dispatchRealLatency:-23327 completeRealLatency:20918 receiversSize:111 userId:0 userType:android.os.usertype.full.SYSTEM
+12-24 19:05:41.989   514   531 I ActivityManager: Finished processing BOOT_COMPLETED for u0
+12-24 19:05:54.137  1575  3930 I Auth    : [SupervisedAccountIntentOperation] onHandleIntent(): android.intent.action.BOOT_COMPLETED
+12-24 19:05:54.152  1575  3930 W Auth    : [PubsubPeriodicSyncherRuntimeInit] Initializing periodic tasks, IntentAction=android.intent.action.BOOT_COMPLETED, InitRuntimeState=2
+12-24 19:05:54.188  1575  3945 I Authzen : [AuthZenEventHandler] Handling event: android.intent.action.BOOT_COMPLETED
+12-24 19:05:54.830  1575  3930 V Backup  : [AccountChangedIO] Received intent, action = android.intent.action.BOOT_COMPLETED
+12-24 19:05:54.945  1575  3933 I SyncIntentOperation: Handling the intent: Intent { act=android.intent.action.BOOT_COMPLETED flg=0x89000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }. [CONTEXT service_id=80 ]
+12-24 19:05:55.251  1575  3926 I constellation: [intent_handler] on init with intent Intent { act=android.intent.action.BOOT_COMPLETED flg=0x89000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }
+12-24 19:05:55.281  1575  3930 I EsimModuleInit: onHandleIntent action: android.intent.action.BOOT_COMPLETED [CONTEXT service_id=333 ]
+12-24 19:05:55.535  1575  3930 I MlBenchmarkInstaller: Intent: android.intent.action.BOOT_COMPLETED [CONTEXT service_id=340 ]
+12-24 19:05:55.536  1575  3930 I MlBenchmarkInstaller: onInitRuntimeState(), intent action=android.intent.action.BOOT_COMPLETED [CONTEXT service_id=340 ]
+12-24 19:05:56.114  1575  2784 V SmartDevice: [ModuleInitializer] ModuleInitializer got intent Intent { act=android.intent.action.BOOT_COMPLETED flg=0x89000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) } with flag 2
+12-24 19:05:56.250  1575  3929 I SystemUpdate: [Control,UpdateReminderDialogControl] Received action: android.intent.action.BOOT_COMPLETED
+12-24 19:12:32.707  2704  2704 I DuskLab : AlarmReceiver: reminder 1
+12-24 19:13:32.703  2704  2704 I DuskLab : AlarmReceiver: reminder 2
+#1 idle: fired 0.0s from its time, re-set after restart x2, note: ''
+#2 clock: fired 0.0s from its time, re-set after restart x2, note: ''
+events: ['Thu 24 Dec 19:05:31  restart, before unlock', 'Thu 24 Dec 19:05:37  restart, after unlock']
+PASSED: both reminders survived the restart and fired on time

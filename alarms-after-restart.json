@@ -1,0 +1,1 @@
+{"alarms":[{"id":1,"label":"restart test","api":"idle","scheduledAt":1798139552700,"note":"","reschedules":2,"firedAt":1798139552707},{"id":2,"label":"restart test","api":"clock","scheduledAt":1798139612700,"note":"","reschedules":2,"firedAt":1798139612703}],"events":["Thu 24 Dec 19:05:31  restart, before unlock","Thu 24 Dec 19:05:37  restart, after unlock"]}
