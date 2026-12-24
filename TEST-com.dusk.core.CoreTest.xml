@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.dusk.core.CoreTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-24T18:57:58.937Z" hostname="runnervmee2he" time="1.141">
+  <properties/>
+  <testcase name="release1CoreChecksPass" classname="com.dusk.core.CoreTest" time="1.141"/>
+  <system-out><![CDATA[backup with 310000 PBKDF2 rounds took 436 ms on this machine
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

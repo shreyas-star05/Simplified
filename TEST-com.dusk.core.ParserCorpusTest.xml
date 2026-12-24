@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.dusk.core.ParserCorpusTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-24T18:58:00.081Z" hostname="runnervmee2he" time="0.237">
+  <properties/>
+  <testcase name="corpusHasTheSpecSentences" classname="com.dusk.core.ParserCorpusTest" time="0.03"/>
+  <testcase name="everySentenceProducesTheExpectedCard" classname="com.dusk.core.ParserCorpusTest" time="0.207"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
