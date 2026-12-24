@@ -1,10 +1,13 @@
-# Simplified and Dusk
+# Simplified
 
-This repo holds two Android apps:
-- **Simplified** (`simplified-app/`): the calendar. See [simplified-app/README.md](simplified-app/README.md). Builds come out as `Simplified.apk` in Releases ("Simplified build N").
-- **Dusk** (the rest of this repo): the offline voice journal, described below.
+An Android calendar, in `simplified-app/`. See [simplified-app/README.md](simplified-app/README.md).
+Install it from **Releases**: the newest "Simplified build N" holds `Simplified.apk`.
 
-# Dusk
+The rest of this repo is the first test build of the voice journal **Dusk** (November). That app is now called
+**Sukoon** and is built in its own repo, so the
+code here is kept only for reference. Its notes are below.
+
+# Dusk (old test build)
 
 A private, offline calendar and voice journal for Android. No internet permission: nothing leaves the phone unless you export it yourself.
 

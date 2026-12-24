@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main, 'r*' ]
     paths-ignore:
+      - 'README.md'
       - 'simplified-app/**'
       - '.github/workflows/simplified.yml'
   workflow_dispatch:
