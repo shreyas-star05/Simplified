@@ -1,0 +1,30 @@
+12-24 18:57:43.387   961   961 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-24 19:01:55.384  6159  6159 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 19:01:55.413  6159  6159 I AndroidRuntime: Using default boot image
+12-24 19:01:55.413  6159  6159 I AndroidRuntime: Leaving lock profiling enabled
+12-24 19:01:55.650  6159  6159 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-24 19:01:56.285  6184  6204 I TestRunner: started: a_journalScreensBlockScreenshots(com.dusk.app.DuskTest)
+12-24 19:02:01.284  6184  6204 I TestRunner: finished: a_journalScreensBlockScreenshots(com.dusk.app.DuskTest)
+12-24 19:02:01.290  6184  6204 I TestRunner: started: b_speakSaveAndReopen(com.dusk.app.DuskTest)
+12-24 19:02:11.554  6184  6204 I TestRunner: finished: b_speakSaveAndReopen(com.dusk.app.DuskTest)
+12-24 19:02:11.556  6184  6204 I TestRunner: started: c_settingsBackupDialogAndDarkTheme(com.dusk.app.DuskTest)
+12-24 19:02:19.838  6184  6204 I TestRunner: finished: c_settingsBackupDialogAndDarkTheme(com.dusk.app.DuskTest)
+12-24 19:02:19.852  6184  6204 I TestRunner: started: d_restoreDrill(com.dusk.app.DuskTest)
+12-24 19:02:24.538  6184  6204 I System.out: DuskTest: backup of 3 days took 3143 ms on the emulator
+12-24 19:02:30.661  6184  6204 I TestRunner: finished: d_restoreDrill(com.dusk.app.DuskTest)
+12-24 19:02:30.674  6184  6204 I TestRunner: started: e_addingAndRemovingAPinKeepsTheJournalReadable(com.dusk.app.DuskTest)
+12-24 19:02:32.360  6369  6369 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 19:02:32.364  6369  6369 I AndroidRuntime: Using default boot image
+12-24 19:02:32.364  6369  6369 I AndroidRuntime: Leaving lock profiling enabled
+12-24 19:02:32.465  6369  6369 D AndroidRuntime: Calling main entry com.android.commands.locksettings.LockSettingsCmd
+12-24 19:02:32.698  6369  6369 D AndroidRuntime: Shutting down VM
+12-24 19:02:35.255  6408  6408 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-24 19:02:35.260  6408  6408 I AndroidRuntime: Using default boot image
+12-24 19:02:35.260  6408  6408 I AndroidRuntime: Leaving lock profiling enabled
+12-24 19:02:35.389  6408  6408 D AndroidRuntime: Calling main entry com.android.commands.locksettings.LockSettingsCmd
+12-24 19:02:35.504  6408  6408 D AndroidRuntime: Shutting down VM
+12-24 19:02:38.205  6184  6204 I TestRunner: finished: e_addingAndRemovingAPinKeepsTheJournalReadable(com.dusk.app.DuskTest)
+12-24 19:02:38.263  6184  6204 I TestRunner: started: f_aDamagedDayIsSetAsideNotDeleted(com.dusk.app.DuskTest)
+12-24 19:02:39.358  6184  6207 W Dusk    : could not open 2026-01-01.day: a file in the journal store cannot be opened
+12-24 19:02:40.802  6184  6204 I TestRunner: finished: f_aDamagedDayIsSetAsideNotDeleted(com.dusk.app.DuskTest)
+12-24 19:02:40.885  6159  6159 I AndroidRuntime: VM exiting with result code 0.
