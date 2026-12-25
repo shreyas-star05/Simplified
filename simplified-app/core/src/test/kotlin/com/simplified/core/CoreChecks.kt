@@ -25,8 +25,51 @@ object CoreChecks {
 
     fun run(): Pair<Int, List<String>> {
         failures.clear(); count = 0
-        recurrence(); rrules(); layouts(); codec(); sync(); imports(); masking(); reminders(); timeline(); export(); holidayPaste(); priorities(); today(); v12()
+        recurrence(); rrules(); layouts(); codec(); sync(); imports(); masking(); reminders(); timeline(); export(); holidayPaste(); priorities(); today(); v12(); speech()
         return count to failures.toList()
+    }
+
+    private fun speech() {
+        val (n, bad) = SpeechChecks.failures()
+        count += n
+        failures += bad
+        val now = SpeechChecks.now
+        fun one(said: String, at: java.time.LocalDateTime = now) = Speech.parse(said, at, SpeechChecks.data).single()
+        // the rule that matters most: an hour is saved only when it was really said
+        val open = one("call mom tomorrow at 7")
+        eq("an hour without AM or PM stays a question", open.time, null)
+        eq("and its words are kept if nobody answers", open.savedTitle, "Call mom at 7")
+        eq("nothing said about time means no time", one("call mom tomorrow evening").time, null)
+        eq("today at 7, said at noon, is 7 PM", one("call mom today at 7").time, LocalTime.of(19, 0))
+        val choice = one("wake up at 5:30").timeChoices
+        eq("each choice brings its own day", choice.map { it.date to it.time }, listOf(d("2026-12-25") to LocalTime.of(17, 30), d("2026-12-26") to LocalTime.of(5, 30)))
+        eq("past midnight, tomorrow can be two days", one("call the bank tomorrow", java.time.LocalDateTime.parse("2026-12-26T00:40")).dateChoices, listOf(d("2026-12-26"), d("2026-12-27")))
+        // saving
+        val s = Settings(defaultReminders = listOf(30))
+        val item = Speech.toItem(one("remind me to pay the electricity bill on 28th at 6 pm it's urgent"), "x", s)
+        eq("saved as asked", listOf(item.title, item.type, item.date, item.time, item.priority, item.reminders, item.category), listOf("Pay the electricity bill", ItemType.TASK, d("2026-12-28"), LocalTime.of(18, 0), Priority.HIGH, listOf(0), "finance"))
+        eq("the usual reminder when none was asked for", Speech.toItem(one("buy milk"), "y", s).reminders, listOf(30))
+        eq("an event has no priority dot", Speech.toItem(one("meeting on Monday at 3 pm").copy(priority = Priority.HIGH), "z", s).priority, Priority.NONE)
+        eq("a list task has no due day unless one was said", Speech.toListTask(one("add milk to my shopping list"), "l").due, null)
+        eq("or the day that was said", Speech.toListTask(one("add milk to my shopping list on Monday"), "l").due, d("2026-12-28"))
+        // doubles
+        val has = SpeechChecks.data.copy(items = listOf(item("Buy milk", "2026-12-25"), item("Gym", "2026-12-21") { it.copy(repeat = Repeat(Freq.DAILY)) }))
+        check("already on that day", Speech.alreadyThere(has, one("buy milk")))
+        check("not on another day", !Speech.alreadyThere(has, one("buy milk tomorrow")))
+        check("a repeat counts on its days", Speech.alreadyThere(has, one("gym tomorrow")))
+        // joining a wrong split back together
+        val two = Speech.parse("go to the market tomorrow and buy vegetables", now, SpeechChecks.data)
+        eq("split in two", two.size, 2)
+        eq("and joined again", Speech.join(two[0], two[1]).let { it.title to it.date }, "Go to the market and buy vegetables" to d("2026-12-26"))
+        check("silence gives nothing", Speech.parse("", now).isEmpty() && Speech.parse("um uh okay so", now).size <= 1)
+        // whatever is said, it must not crash or lose a task's title
+        val words = "call buy at 5 7 pm am and then no wait sorry tomorrow on Friday 28th December remind me to , . | the for urgent every day scratch that milk Rahul from 3 half past".split(" ")
+        val rnd = java.util.Random(7)
+        repeat(4000) {
+            val said = (1..1 + rnd.nextInt(14)).joinToString(" ") { words[rnd.nextInt(words.size)] }.replace("|", "\n")
+            val out = try { Speech.parse(said, now, SpeechChecks.data) } catch (e: Exception) { check("no crash on <$said>", false) { e.toString() }; emptyList() }
+            if (out.any { it.title.isBlank() || (it.endDate != null && it.endDate!! <= it.date) || (it.endTime != null && it.time == null) }) check("sound tasks from <$said>", false) { out.toString() }
+        }
     }
 
     private fun recurrence() {

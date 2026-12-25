@@ -39,6 +39,8 @@ sealed interface Overlay {
     /** The Friday review of the week starting on [weekStart]. */
     data class Review(val weekStart: LocalDate) : Overlay
     data object WidgetPage : Overlay
+    /** Speak (or type) tasks in one go. Tasks with no day said go to [day]; [text] skips the listening. */
+    data class Speak(val day: LocalDate, val text: String = "") : Overlay
 }
 
 class Nav {

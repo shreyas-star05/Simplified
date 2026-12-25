@@ -152,7 +152,7 @@ fun TodayScreen(data: AppData, state: TodayState, today: LocalDate, actions: Act
 
     LazyColumn(
         Modifier.fillMaxSize().background(t.bg).testTag("today-screen"),
-        contentPadding = PaddingValues(start = ui.pad, end = ui.pad, bottom = 120.dp),
+        contentPadding = PaddingValues(start = ui.pad, end = ui.pad, bottom = 160.dp),
     ) {
         item(key = "head") {
             Row(Modifier.statusBarsPadding().padding(top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {

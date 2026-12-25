@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <application>
+        <!-- A stand-in speech engine that "hears" a fixed sentence, so the whole mic path can be tested without sound -->
+        <service
+            android:name="com.simplified.app.FakeSpeechService"
+            android:exported="true"
+            android:label="Fake speech">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

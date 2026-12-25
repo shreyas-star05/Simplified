@@ -260,7 +260,7 @@ private fun MonthView(
         val selIndex = remember(data, cal.selected) { CalendarIndex(data, cal.selected, cal.selected) }
         val rows = remember(selIndex, cal.selected) { selIndex.agendaRows(cal.selected) }
         val info = remember(selIndex, cal.selected) { selIndex.day(cal.selected) }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 120.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 160.dp)) {
             item(key = "dow") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = ui.pad).padding(start = weekNumW, top = 4.dp, bottom = 4.dp)) {
                     (0 until 7).forEach { i ->

@@ -221,6 +221,10 @@ private fun Main(app: SimplifiedApp, data: AppData, pendingShare: MutableState<S
                 Tab.MORE -> MoreScreen(data, app, actions)
             }
         }
+        if (nav.stack.isEmpty() && nav.tab in setOf(Tab.TODAY, Tab.CALENDAR, Tab.LISTS)) {
+            val day = when (nav.tab) { Tab.TODAY -> app.today.selected; Tab.CALENDAR -> cal.selected; else -> today }
+            MicButton({ nav.push(Overlay.Speak(maxOf(day, today))) }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 84.dp))
+        }
         if (nav.stack.isEmpty()) {
             BottomBar(
                 nav.tab, { nav.tab = it },
@@ -275,6 +279,7 @@ private fun OverlayContent(o: Overlay, app: SimplifiedApp, data: AppData, today:
         Overlay.About -> AboutPage(actions)
         is Overlay.Review -> com.simplified.app.ui.today.ReviewScreen(o.weekStart, data, today, actions)
         Overlay.WidgetPage -> com.simplified.app.ui.more.WidgetPage(data, actions)
+        is Overlay.Speak -> com.simplified.app.ui.speak.SpeakScreen(o, data, today, actions)
     }
 }
 
@@ -299,6 +304,17 @@ private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: (() -> Unit)?, modi
             ) { Icon(Ic.Add, "Add", tint = t.onAccent, modifier = Modifier.size(30.dp)) }
         }
     }
+}
+
+/** Speak tasks: sits above the + button. */
+@Composable
+private fun MicButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val t = LocalTones.current
+    val tick = rememberTick()
+    Box(
+        modifier.size(56.dp).shadow(8.dp, CircleShape, clip = false).clip(CircleShape).background(t.ink).clickable { tick(); onClick() }.testTag("mic"),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Ic.Mic, "Speak your tasks", tint = t.bg, modifier = Modifier.size(26.dp)) }
 }
 
 @Composable

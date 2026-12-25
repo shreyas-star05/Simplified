@@ -445,7 +445,7 @@ fun PrivacyPage(data: AppData, actions: Actions) {
         }
         SectionTitle("How your data is kept")
         Panel {
-            Muted("• Simplified has no internet permission. It can't send anything anywhere.\n• Everything is stored on this phone, encrypted with a key held by the phone's security chip.\n• The Claude link only uses a calendar on this phone. Claude's app reads or writes it when you ask, in your chats.\n• Exports leave the phone only when you share them, with names and contact details hidden if you choose.\n• The Today widget shows today's tasks on your home screen; switch its titles off above to show only the count.\n• Phone backups to Google are switched off for Simplified; use Backup and restore instead.")
+            Muted("• Simplified has no internet permission. It can't send anything anywhere.\n• Everything is stored on this phone, encrypted with a key held by the phone's security chip.\n• The Claude link only uses a calendar on this phone. Claude's app reads or writes it when you ask, in your chats.\n• Exports leave the phone only when you share them, with names and contact details hidden if you choose.\n• The Today widget shows today's tasks on your home screen; switch its titles off above to show only the count.\n• Speaking tasks uses this phone's own offline speech engine, only while that screen is open. The sound is never kept; the words become tasks only when you tap Add.\n• Phone backups to Google are switched off for Simplified; use Backup and restore instead.")
         }
     }
 }

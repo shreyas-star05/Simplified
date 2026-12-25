@@ -90,7 +90,7 @@ import java.time.LocalDate
 fun ListsScreen(data: AppData, today: LocalDate, actions: Actions) {
     val t = LocalTones.current
     val ui = LocalUi.current
-    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = ui.pad, end = ui.pad, bottom = 120.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(t.bg), contentPadding = PaddingValues(start = ui.pad, end = ui.pad, bottom = 160.dp)) {
         item {
             Row(Modifier.statusBarsPadding().padding(top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

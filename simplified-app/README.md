@@ -6,7 +6,9 @@ land on the calendar, and a light Gantt-style timeline. It opens on Today: a gre
 focus, pebbles that fill as tasks get done (green near the end), and a Friday review of the week to
 send to Claude. A violet home-screen widget shows how many tasks are left and each open task as a
 speech bubble (high priority ones first, lit in peach), with a ring to tick it. It links with Claude through
-a private "Simplified" calendar on the phone. No internet permission; data is encrypted on the phone.
+a private "Simplified" calendar on the phone. The mic button takes several tasks in one go: the phone's own
+offline speech engine writes the words, plain rules (`core/Speech.kt`) split and clean them, and they are added
+only after a yes. A time is never made up: "at 7" without AM or PM comes back as a question. No internet permission; data is encrypted on the phone.
 
 ## Install
 Open **Releases**, pick the newest "Simplified build", download `Simplified.apk` on the phone and open it.

@@ -355,7 +355,7 @@ fun AgendaView(data: AppData, cal: CalState, today: LocalDate, actions: Actions)
         val i = days.indexOfFirst { !it.first.isBefore(cal.selected) }
         if (i >= 0) listState.animateScrollToItem(i + (if (overdue.isNotEmpty()) 1 else 0))
     }
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = ui.pad - 4.dp, end = ui.pad - 4.dp, bottom = 120.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = ui.pad - 4.dp, end = ui.pad - 4.dp, bottom = 160.dp)) {
         if (overdue.isNotEmpty()) {
             item(key = "overdue") {
                 Column(Modifier.padding(top = 6.dp)) {
@@ -410,7 +410,7 @@ fun YearView(data: AppData, cal: CalState, today: LocalDate, onPick: (LocalDate)
     val year = cal.selected.year
     val index = remember(data, year) { CalendarIndex(data, LocalDate.of(year, 1, 1).minusDays(7), LocalDate.of(year, 12, 31).plusDays(7)) }
     val tm = rememberTextMeasurer()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ui.pad).padding(bottom = 120.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ui.pad).padding(bottom = 160.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBtn(Ic.Left, "Previous year", { cal.selected = cal.selected.minusYears(1) })
             Spacer(Modifier.weight(1f))

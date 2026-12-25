@@ -17,6 +17,8 @@ import com.simplified.core.Mask
 import com.simplified.core.Masker
 import com.simplified.core.Ops
 import com.simplified.core.Settings
+import com.simplified.core.Speech
+import com.simplified.core.SpokenTask
 import com.simplified.core.TaskList
 import com.simplified.core.Today
 import kotlinx.coroutines.CoroutineScope
@@ -257,6 +259,22 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     }
 
     // ------------------------------------------------------------------ bulk
+
+    /** Adds the spoken tasks that got a yes, in one step. Returns a way to take them all back. */
+    fun addSpoken(tasks: List<SpokenTask>): () -> Unit {
+        val now = System.currentTimeMillis()
+        val s = _data.value.settings
+        val (toLists, toDays) = tasks.partition { t -> t.listId?.let { _data.value.list(it) } != null }
+        val items = toDays.map { Speech.toItem(it, Defaults.newId(), s).copy(createdAt = now, updatedAt = now) }
+        val entries = toLists.map { it.listId.orEmpty() to Speech.toListTask(it, Defaults.newId()) }
+        update { d ->
+            d.copy(items = d.items + items, lists = d.lists.map { l -> l.copy(tasks = l.tasks + entries.filter { it.first == l.id }.map { it.second }) })
+        }
+        return {
+            items.forEach { deleteItem(it.id) }
+            entries.forEach { (list, task) -> deleteTask(list, task.id) }
+        }
+    }
 
     /** Adds what a code brought, leaving out the items in [skipped] (already in the calendar). */
     fun importBundle(b: ImportBundle, skipped: Set<String> = emptySet()) {

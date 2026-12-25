@@ -214,6 +214,73 @@ class SimplifiedTest {
         shot("18-onboarding")
     }
 
+    /** Several tasks in one go: typed, tidied, checked, added, undone. */
+    @Test
+    fun a5_speakTasks() {
+        com.simplified.app.ui.speak.SpeakOptions.askForMic = false
+        fun titles() = app.store.data.value.items.map { it.title }
+        val before = app.store.data.value.items.size
+        tap("tab-today")
+        shot("40-today-mic")
+        tap("mic")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("speak-mic").fetchSemanticsNodes().isNotEmpty() }
+        shot("41-speak-start")
+        tap("speak-type")
+        rule.onNodeWithTag("speak-field").performTextInput("um tomorrow I need to call the plumber and also buy bulbs then ring dad tomorrow at 7 oh and remind me to renew the car insurance on 15th January that's urgent")
+        tap("speak-make")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("draft-0").fetchSemanticsNodes().isNotEmpty() }
+        shot("42-speak-check")
+        assertEquals("nothing is saved before Add", before, app.store.data.value.items.size)
+        // the hour with no AM or PM is a question
+        rule.onNodeWithTag("speak-list").performScrollToNode(androidx.compose.ui.test.hasTestTag("draft-2"))
+        rule.waitForIdle()
+        rule.onNodeWithTag("draft-choice-2-1").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNodeWithTag("draft-more-2").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        shot("43-speak-answered")
+        tap("speak-add")
+        // before 4 in the morning, "tomorrow" is offered as the day about to start
+        val tomorrow = if (LocalTime.now().hour < 4) LocalDate.now() else LocalDate.now().plusDays(1)
+        fun find(t: String) = app.store.data.value.items.firstOrNull { it.title == t }
+        rule.waitUntil(5_000) { find("Call the plumber") != null }
+        assertEquals("four tasks were added: ${titles().takeLast(5)}", before + 4, app.store.data.value.items.size)
+        assertEquals(tomorrow, find("Call the plumber")!!.date)
+        assertEquals("no time was said, so none is saved", null, find("Call the plumber")!!.time)
+        assertEquals(LocalTime.of(19, 0), find("Ring dad")!!.time)
+        find("Renew the car insurance")!!.let { assertEquals(Priority.HIGH, it.priority); assertEquals(listOf(0), it.reminders); assertEquals(15, it.date.dayOfMonth) }
+        shot("44-speak-added")
+        tapText("Undo")
+        rule.waitUntil(5_000) { app.store.data.value.items.size == before }
+    }
+
+    /** The mic itself, with a stand-in speech engine in place of the phone's. */
+    @Test
+    fun a6_speakWithTheMic() {
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        ui.grantRuntimePermission(ctx.packageName, Manifest.permission.RECORD_AUDIO)
+        runCatching { ui.grantRuntimePermission(ctx.packageName + ".test", Manifest.permission.RECORD_AUDIO) }
+        com.simplified.app.speech.TaskMic.testEngine = android.content.ComponentName(ctx.packageName + ".test", "com.simplified.app.FakeSpeechService")
+        try {
+            tap("tab-today")
+            tap("mic")
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("speak-words").fetchSemanticsNodes().isNotEmpty() }
+            shot("45-speak-listening")
+            rule.waitUntil(15_000) { rule.onAllNodesWithText("electricity bill", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(1500)
+            shot("46-speak-heard")
+            tap("speak-mic")
+            rule.waitUntil(8_000) { rule.onAllNodesWithTag("draft-3").fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithTag("draft-0").fetchSemanticsNodes().isNotEmpty() }
+            shot("47-speak-check-heard")
+            tap("speak-add")
+            rule.waitUntil(5_000) { app.store.data.value.items.any { it.title == "Pay the electricity bill" } }
+            val names = app.store.data.value.items.map { it.title }
+            assertTrue("both pieces became tasks: ${names.takeLast(5)}", listOf("Call the bank about my card", "Buy milk", "Pay the electricity bill").all { it in names })
+        } finally {
+            com.simplified.app.speech.TaskMic.testEngine = null
+        }
+    }
+
     @Test
     fun a4_today() {
         tap("tab-today")
