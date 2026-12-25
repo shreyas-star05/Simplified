@@ -372,6 +372,10 @@ private fun DraftCard(d: Draft, data: AppData, today: LocalDate, index: Int, onR
                 if (x.priority != Priority.NONE && !d.open) Chip(priorityName(x.priority), false, { d.open = true }, dot = priorityColor(x.priority))
                 if (x.reminders != null && list == null) Chip(remindLabel(x, data) + "  ×", false, { d.task = x.copy(reminders = null) })
                 if (x.tentative) Chip("Maybe  ×", false, { d.task = x.copy(tentative = false) })
+                Text(
+                    if (d.open) "Less" else "More", color = t.ink2, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { d.open = !d.open }.padding(vertical = 9.dp, horizontal = 8.dp).testTag("draft-more-$index"),
+                )
             }
             if (x.time == null && x.timeChoices.isNotEmpty()) {
                 Text("You said “${x.timeWords}”. Which one?", color = t.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
@@ -386,10 +390,6 @@ private fun DraftCard(d: Draft, data: AppData, today: LocalDate, index: Int, onR
             }
             if (x.note.isNotEmpty()) Muted(x.note, Modifier.padding(top = 8.dp), size = 13)
             if (there) Row(Modifier.padding(top = 8.dp)) { Tag(if (list != null) "Already on that list" else "Already on that day", t.danger, t.holiday) }
-            Text(
-                if (d.open) "Less" else "More", color = t.ink2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).clickable { d.open = !d.open }.padding(vertical = 6.dp, horizontal = 4.dp).testTag("draft-more-$index"),
-            )
             if (d.open) More(d, data, onJoin)
         }
     }
