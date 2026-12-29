@@ -644,7 +644,7 @@ class SimplifiedTest {
             this.click(androidx.compose.ui.geometry.Offset(width * 0.5f, box * 12.5f))
         }
         rule.waitForIdle()
-        rule.onNodeWithText("age 12", substring = true).assertExists(); rule.onNodeWithText("School").assertExists()
+        rule.onNodeWithText("age 12", substring = true).assertExists(); rule.onAllNodesWithText("School")[0].assertExists()
         shot("65-life-tapped")
         rule.onNodeWithTag("life-add").performScrollTo(); shot("66-life-chapters")
         click("life-add"); rule.onNodeWithTag("chapter-name").performTextInput("New city"); shot("67-life-new-chapter"); click("chapter-save")
