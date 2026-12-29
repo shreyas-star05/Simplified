@@ -1,0 +1,167 @@
+12-29 23:25:35.589   961   961 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 23:26:25.192  4865  4865 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-29 23:26:25.209  4865  4865 I AndroidRuntime: Using default boot image
+12-29 23:26:25.209  4865  4865 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:26:25.483  4865  4865 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-29 23:26:26.183  4903  4903 I AndroidJUnitRunner: newApplication com.simplified.app.SimplifiedApp
+12-29 23:26:26.473  4903  4931 I Simplified: reminders planned: 0
+12-29 23:26:26.670  4903  4928 I TestRunner: run started: 11 tests
+12-29 23:26:26.671  4903  4928 I TestRunner: started: a1_screens_light(com.simplified.app.SimplifiedTest)
+12-29 23:26:30.433  4903  4929 I Simplified: reminders planned: 8
+12-29 23:26:32.009  4903  4928 I SimplifiedTest: shot 00-today-light
+12-29 23:26:34.022  4903  4928 I SimplifiedTest: shot 00b-today-lower-light
+12-29 23:26:35.870  4903  4928 I SimplifiedTest: shot 01-month-light
+12-29 23:26:36.872  4903  4928 I SimplifiedTest: shot 02-week-light
+12-29 23:26:38.235  4903  4928 I SimplifiedTest: shot 03-agenda-light
+12-29 23:26:39.727  4903  4928 I SimplifiedTest: shot 04-year-light
+12-29 23:26:43.165  4903  4928 I SimplifiedTest: shot 05-month-trip-day-light
+12-29 23:26:44.836  4903  4928 I SimplifiedTest: shot 06-editor-trip-light
+12-29 23:26:46.245  4903  4928 I SimplifiedTest: shot 07-timeline-light
+12-29 23:26:47.580  4903  4929 I Simplified: reminders planned: 8
+12-29 23:26:47.690  4903  4928 I SimplifiedTest: shot 08-timeline-quarter-light
+12-29 23:26:49.254  4903  4929 I Simplified: reminders planned: 8
+12-29 23:26:49.358  4903  4928 I SimplifiedTest: shot 09-lists-light
+12-29 23:26:50.799  4903  4928 I SimplifiedTest: shot 10-list-detail-light
+12-29 23:26:52.285  4903  4928 I SimplifiedTest: shot 11-more-light
+12-29 23:26:54.471  4903  4928 I SimplifiedTest: shot 12-customize-light
+12-29 23:26:55.899  4903  4928 I SimplifiedTest: shot 13-claude-link-light
+12-29 23:26:57.130  4903  4928 I SimplifiedTest: shot 14-export-light
+12-29 23:26:58.530  4903  4928 I SimplifiedTest: shot 14b-review-light
+12-29 23:27:00.402  4903  4928 I SimplifiedTest: shot 15-editor-new-light
+12-29 23:27:01.722  4903  4928 I TestRunner: finished: a1_screens_light(com.simplified.app.SimplifiedTest)
+12-29 23:27:01.733  4903  4928 I TestRunner: started: a2_screens_dark(com.simplified.app.SimplifiedTest)
+12-29 23:27:04.248  4903  4928 I SimplifiedTest: shot 00-today-dark
+12-29 23:27:04.642  4903  4929 I Simplified: reminders planned: 8
+12-29 23:27:05.215  4903  4928 I SimplifiedTest: shot 00b-today-lower-dark
+12-29 23:27:06.416  4903  4928 I SimplifiedTest: shot 01-month-dark
+12-29 23:27:07.240  4903  4928 I SimplifiedTest: shot 02-week-dark
+12-29 23:27:08.167  4903  4928 I SimplifiedTest: shot 03-agenda-dark
+12-29 23:27:09.176  4903  4928 I SimplifiedTest: shot 04-year-dark
+12-29 23:27:12.095  4903  4928 I SimplifiedTest: shot 05-month-trip-day-dark
+12-29 23:27:13.690  4903  4928 I SimplifiedTest: shot 06-editor-trip-dark
+12-29 23:27:14.822  4903  4928 I SimplifiedTest: shot 07-timeline-dark
+12-29 23:27:15.728  4903  4928 I SimplifiedTest: shot 08-timeline-quarter-dark
+12-29 23:27:16.696  4903  4928 I SimplifiedTest: shot 09-lists-dark
+12-29 23:27:17.031  4903  4931 I Simplified: reminders planned: 8
+12-29 23:27:17.585  4903  4928 I SimplifiedTest: shot 10-list-detail-dark
+12-29 23:27:18.492  4903  4928 I SimplifiedTest: shot 11-more-dark
+12-29 23:27:19.736  4903  4928 I SimplifiedTest: shot 12-customize-dark
+12-29 23:27:20.991  4903  4928 I SimplifiedTest: shot 13-claude-link-dark
+12-29 23:27:22.473  4903  4928 I SimplifiedTest: shot 14-export-dark
+12-29 23:27:23.636  4903  4928 I SimplifiedTest: shot 14b-review-dark
+12-29 23:27:25.119  4903  4928 I SimplifiedTest: shot 15-editor-new-dark
+12-29 23:27:26.694  4903  4928 I TestRunner: finished: a2_screens_dark(com.simplified.app.SimplifiedTest)
+12-29 23:27:26.695  4903  4928 I TestRunner: started: a3_looks(com.simplified.app.SimplifiedTest)
+12-29 23:27:29.090  4903  4928 I SimplifiedTest: shot 16-look-ocean-filled
+12-29 23:27:29.129  4903  4931 I Simplified: reminders planned: 8
+12-29 23:27:30.337  4903  4928 I SimplifiedTest: shot 17-look-black-3days
+12-29 23:27:30.359  4903  4931 I Simplified: reminders planned: 8
+12-29 23:27:31.293  4903  4928 I SimplifiedTest: shot 18-onboarding
+12-29 23:27:32.011  4903  4930 I Simplified: reminders planned: 8
+12-29 23:27:32.095  4903  4928 I TestRunner: finished: a3_looks(com.simplified.app.SimplifiedTest)
+12-29 23:27:32.097  4903  4928 I TestRunner: started: a4_today(com.simplified.app.SimplifiedTest)
+12-29 23:27:34.176  4903  4929 I Simplified: reminders planned: 8
+12-29 23:27:35.128  4903  4928 I SimplifiedTest: shot 20-today-quick-add
+12-29 23:27:36.158  4903  4928 I SimplifiedTest: shot 21-today-carried
+12-29 23:27:37.471  4903  4930 I Simplified: reminders planned: 8
+12-29 23:27:38.718  4903  4930 I Simplified: reminders planned: 8
+12-29 23:27:38.813  4903  4928 I SimplifiedTest: shot 22-today-other-day
+12-29 23:27:40.070  4903  4928 I SimplifiedTest: shot 23-today-soft
+12-29 23:27:40.392  4903  4931 I Simplified: reminders planned: 8
+12-29 23:27:41.082  4903  4928 I SimplifiedTest: shot 24-today-soft-lower
+12-29 23:27:42.005  4903  4928 I SimplifiedTest: shot 25-month-soft
+12-29 23:27:42.723  4903  4928 I SimplifiedTest: shot 26-lists-soft
+12-29 23:27:43.616  4903  4928 I SimplifiedTest: shot 27-today-soft-dark
+12-29 23:27:43.931  4903  4929 I Simplified: reminders planned: 8
+12-29 23:27:44.478  4903  4928 I SimplifiedTest: shot 28-month-soft-dark
+12-29 23:27:45.015  4903  4928 I TestRunner: finished: a4_today(com.simplified.app.SimplifiedTest)
+12-29 23:27:45.021  4903  4928 I TestRunner: started: a5_focus_finish_review(com.simplified.app.SimplifiedTest)
+12-29 23:27:47.351  4903  4928 I SimplifiedTest: shot 29-today-focus-done
+12-29 23:27:47.726  4903  4929 I Simplified: reminders planned: 8
+12-29 23:27:48.567  4903  4928 I SimplifiedTest: shot 30-focus-dialog
+12-29 23:27:49.371  4903  4928 I SimplifiedTest: shot 31-today-focus-own
+12-29 23:27:50.502  4903  4928 I SimplifiedTest: shot 32-today-all-done
+12-29 23:27:51.224  4903  4928 I SimplifiedTest: shot 33-today-review-card
+12-29 23:27:51.714  4903  4931 I Simplified: reminders planned: 8
+12-29 23:27:51.983  4903  4928 I SimplifiedTest: shot 34-review
+12-29 23:27:52.611  4903  4928 I SimplifiedTest: shot 35-review-lower
+12-29 23:27:53.899  4903  4930 I Simplified: reminders planned: 8
+12-29 23:27:54.227  4903  4928 I SimplifiedTest: shot 36-name-dialog
+12-29 23:27:55.243  4903  4928 I SimplifiedTest: shot 37-widget-page
+12-29 23:27:55.462  4903  4930 I Simplified: reminders planned: 8
+12-29 23:27:55.766  4903  4928 I TestRunner: finished: a5_focus_finish_review(com.simplified.app.SimplifiedTest)
+12-29 23:27:55.771  4903  4928 I TestRunner: started: a5_speakTasks(com.simplified.app.SimplifiedTest)
+12-29 23:27:57.404  4903  4928 I SimplifiedTest: shot 40-today-mic
+12-29 23:27:57.686  4903  4929 I Simplified: reminders planned: 8
+12-29 23:27:58.155  4903  4928 I SimplifiedTest: shot 41-speak-start
+12-29 23:27:59.467  4903  4928 I SimplifiedTest: shot 42-speak-check
+12-29 23:28:00.317  4903  4928 I SimplifiedTest: shot 43-speak-answered
+12-29 23:28:01.248  4903  4928 I SimplifiedTest: shot 44-speak-added
+12-29 23:28:01.984  4903  4928 I TestRunner: finished: a5_speakTasks(com.simplified.app.SimplifiedTest)
+12-29 23:28:02.019  4903  4928 I TestRunner: started: a6_speakWithTheMic(com.simplified.app.SimplifiedTest)
+12-29 23:28:02.483  4903  6245 I Simplified: reminders planned: 8
+12-29 23:28:04.330  4903  6246 I Simplified: reminders planned: 8
+12-29 23:28:04.646  4903  4928 I SimplifiedTest: shot 45-speak-listening
+12-29 23:28:09.137  4903  4928 I SimplifiedTest: shot 46-speak-heard
+12-29 23:28:10.513  4903  4928 I SimplifiedTest: shot 47-speak-check-heard
+12-29 23:28:11.583  4903  4928 I TestRunner: finished: a6_speakWithTheMic(com.simplified.app.SimplifiedTest)
+12-29 23:28:11.584  4903  4928 I TestRunner: started: a6_widget(com.simplified.app.SimplifiedTest)
+12-29 23:28:11.878  4903  6246 I Simplified: reminders planned: 9
+12-29 23:28:12.955  4903  4903 I SimplifiedTest: shot 40-widget-wide-light
+12-29 23:28:13.044  4903  4903 I SimplifiedTest: shot 41-widget-wide-dark
+12-29 23:28:13.085  4903  4903 I SimplifiedTest: shot 42-widget-small
+12-29 23:28:13.171  4903  4903 I SimplifiedTest: shot 43-widget-tall
+12-29 23:28:13.268  4903  4903 I SimplifiedTest: shot 44-widget-large
+12-29 23:28:13.328  4903  4903 I SimplifiedTest: shot 45-widget-flat
+12-29 23:28:13.417  4903  4903 I SimplifiedTest: shot 46-widget-wide-busy
+12-29 23:28:13.476  4903  4903 I SimplifiedTest: shot 47-widget-titles-hidden
+12-29 23:28:13.501  4903  4903 I SimplifiedTest: shot 48-widget-small-short
+12-29 23:28:13.569  4903  4903 I SimplifiedTest: shot 49-widget-before-tick
+12-29 23:28:13.573  4903  4903 W RemoteViews: 	at com.simplified.app.SimplifiedTest.a6_widget$lambda$4(SimplifiedTest.kt:461)
+12-29 23:28:13.573  4903  4903 W RemoteViews: 	at com.simplified.app.SimplifiedTest.$r8$lambda$zSHRYVfsqLBWTVHC_sCFnHGqLj4(Unknown Source:0)
+12-29 23:28:13.573  4903  4903 W RemoteViews: 	at com.simplified.app.SimplifiedTest$$ExternalSyntheticLambda52.invoke(D8$$SyntheticClass:0)
+12-29 23:28:13.649  4903  4903 I SimplifiedTest: shot 50-widget-after-tick
+12-29 23:28:13.867  4903  4903 I SimplifiedTest: shot 51-widget-all-done
+12-29 23:28:13.915  4903  4903 I SimplifiedTest: shot 52-widget-all-done-small
+12-29 23:28:13.958  4903  4903 I SimplifiedTest: shot 53-widget-all-done-wide
+12-29 23:28:13.999  4903  4903 I SimplifiedTest: shot 54-widget-nothing-today
+12-29 23:28:14.752  4903  4928 I TestRunner: finished: a6_widget(com.simplified.app.SimplifiedTest)
+12-29 23:28:14.761  4903  4928 I TestRunner: started: a7_smart_repeats_and_life(com.simplified.app.SimplifiedTest)
+12-29 23:28:15.149  4903  4929 I Simplified: reminders planned: 8
+12-29 23:28:17.151  4903  4929 I Simplified: reminders planned: 8
+12-29 23:28:17.615  4903  4928 I SimplifiedTest: shot 60-repeat-weekday
+12-29 23:28:18.352  4903  4928 I SimplifiedTest: shot 61-repeat-last-working-day
+12-29 23:28:19.599  4903  4931 I Simplified: reminders planned: 8
+12-29 23:28:19.610  4903  4928 I SimplifiedTest: shot 62-year-with-life
+12-29 23:28:20.300  4903  4928 I SimplifiedTest: shot 63-life-empty
+12-29 23:28:21.249  4903  4928 I SimplifiedTest: shot 64-life-grid
+12-29 23:28:21.509  4903  6246 I Simplified: reminders planned: 8
+12-29 23:28:22.004  4903  4928 I SimplifiedTest: shot 65-life-tapped
+12-29 23:28:22.661  4903  4928 I SimplifiedTest: shot 66-life-chapters
+12-29 23:28:23.775  4903  4928 I SimplifiedTest: shot 67-life-new-chapter
+12-29 23:28:25.010  4903  4928 I SimplifiedTest: shot 68-life-dark
+12-29 23:28:25.778  4903  4928 I TestRunner: finished: a7_smart_repeats_and_life(com.simplified.app.SimplifiedTest)
+12-29 23:28:25.786  4903  4928 I TestRunner: started: b1_phone_calendar_link(com.simplified.app.SimplifiedTest)
+12-29 23:28:26.450  4903  4930 I Simplified: reminders planned: 8
+12-29 23:28:27.058  4903  4929 I Simplified: sync (test: first push): 14 sent to phone
+12-29 23:28:27.060  4903  4928 I SimplifiedTest: first sync: 14 sent to phone
+12-29 23:28:27.103  4903  4929 I Simplified: sync (test: claude added): 1 new from phone, 1 sent to phone
+12-29 23:28:27.105  4903  4928 I SimplifiedTest: after claude insert: 1 new from phone, 1 sent to phone
+12-29 23:28:27.133  4903  4931 I Simplified: sync (test: claude edited): 1 updated from phone
+12-29 23:28:27.149  4903  6245 I Simplified: sync (test: app edited): 1 sent to phone
+12-29 23:28:27.179  4903  4931 I Simplified: sync (test: claude deleted): 1 removed on phone
+12-29 23:28:27.194  4903  4931 I Simplified: sync (test: app deleted): 1 deleted on phone
+12-29 23:28:27.228  4903  6245 I Simplified: sync (test: weekly): 1 new from phone
+12-29 23:28:27.266  4903  4930 I Simplified: sync (test: focus from Claude): 1 new from phone, 1 sent to phone
+12-29 23:28:27.330  4903  4931 I Simplified: sync (test: smart repeats): 5 sent to phone
+12-29 23:28:27.370  4903  6341 I Simplified: sync (test: idle): Up to date
+12-29 23:28:28.192  4903  6246 I Simplified: sync (change in app): Up to date
+12-29 23:28:28.588  4903  4928 I SimplifiedTest: shot 19-claude-link-on
+12-29 23:28:29.113  4903  4928 I TestRunner: finished: b1_phone_calendar_link(com.simplified.app.SimplifiedTest)
+12-29 23:28:29.115  4903  4928 I TestRunner: started: c1_reminder_rings(com.simplified.app.SimplifiedTest)
+12-29 23:28:29.461  4903  6246 I Simplified: reminders planned: 8
+12-29 23:28:30.214  4903  6246 I Simplified: sync (app opened): Up to date
+12-29 23:28:31.583  4903  4929 I Simplified: reminders planned: 9
+12-29 23:30:02.325  4903  4928 I TestRunner: finished: c1_reminder_rings(com.simplified.app.SimplifiedTest)
+12-29 23:30:02.653  4903  4928 I TestRunner: run finished: 11 tests, 0 failed, 0 ignored
+12-29 23:30:03.044  4865  4865 I AndroidRuntime: VM exiting with result code 0.
