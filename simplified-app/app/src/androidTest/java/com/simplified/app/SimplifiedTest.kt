@@ -611,7 +611,11 @@ class SimplifiedTest {
         rule.runOnUiThread { rule.activity.showDate(today) }
         rule.runOnUiThread { app.store.upsertItem(Item("ts", "Submit timesheet", "", ItemType.TASK, "work", today, repeat = com.simplified.core.Repeat(Freq.MONTHLY), createdAt = 1)) }
         tap("tab-today")
-        rule.waitUntil(8_000) { rule.onAllNodesWithText("Submit timesheet").fetchSemanticsNodes().isNotEmpty() }
+        // the row sits below the fold, and a lazy list only holds what is on screen
+        rule.waitUntil(15_000) {
+            runCatching { rule.onNodeWithTag("today-screen").performScrollToNode(hasText("Submit timesheet")) }
+            rule.onAllNodesWithText("Submit timesheet").fetchSemanticsNodes().isNotEmpty()
+        }
         tapTextScrolledToday("Submit timesheet")
         rule.waitUntil(8_000) { rule.onAllNodesWithText("A working day").fetchSemanticsNodes().isNotEmpty() }
         tapTextScrolled("A weekday"); tapTextScrolled("Skip it")
