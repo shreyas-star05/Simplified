@@ -177,7 +177,7 @@ private fun Grid(data: AppData, birth: LocalDate, now: LifeGrid.Box?, sel: LifeG
             val b = LifeGrid.Box(y, w)
             val c = LifeGrid.chapterOf(data.life, b, today)?.let { t.cat(it.color) }
             val past = now0 != null && (y < now0.age || (y == now0.age && w <= now0.week))
-            when { c != null -> if (past) c else c.copy(alpha = 0.35f); past -> t.ink3.copy(alpha = 0.55f); else -> t.sunken }
+            when { c != null -> if (past) c else c.copy(alpha = 0.35f); past -> t.ink3.copy(alpha = 0.55f); else -> t.ink3.copy(alpha = 0.2f) }
         } }
     }
     val tm = rememberTextMeasurer()
