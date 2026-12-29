@@ -638,7 +638,11 @@ class SimplifiedTest {
         }
         rule.waitForIdle()
         rule.onNodeWithTag("life-week").assertExists(); shot("64-life-grid")
-        rule.onNodeWithTag("life-grid").performTouchInput { this.click(androidx.compose.ui.geometry.Offset(width * 0.5f, height * 0.12f)) }
+        rule.onNodeWithTag("life-grid").performTouchInput {
+            // the row of age 12, counted in boxes: "height" here is only the part on screen
+            val box = (width - 22 * density) / com.simplified.core.LifeGrid.COLS
+            this.click(androidx.compose.ui.geometry.Offset(width * 0.5f, box * 12.5f))
+        }
         rule.waitForIdle()
         rule.onNodeWithText("age 12", substring = true).assertExists(); rule.onNodeWithText("School", substring = true).assertExists()
         shot("65-life-tapped")
