@@ -33,6 +33,9 @@ object Codec {
         putIf("byDays", r.byDays, r.byDays.isEmpty())
         putIf("until", r.until?.let { Dates.dateStr(it) }, r.until == null)
         putIf("count", r.count, r.count == null)
+        putIf("monthRule", r.monthRule.name.lowercase(), r.monthRule == MonthRule.DATE)
+        putIf("nth", r.nth, r.nth == 0)
+        putIf("holiday", r.holiday.name.lowercase(), r.holiday == HolidayRule.KEEP)
         putIf("exDates", r.exDates.sorted().map { Dates.dateStr(it) }, r.exDates.isEmpty())
     }
 
@@ -45,6 +48,9 @@ object Codec {
             until = Dates.parseDate(m["until"] as? String),
             count = (m["count"] as? Number)?.toInt()?.takeIf { it > 0 },
             exDates = m.strs("exDates").mapNotNull { Dates.parseDate(it) }.toSet(),
+            monthRule = m.e("monthRule", MonthRule.DATE),
+            nth = m.i("nth", 0).takeIf { it in 1..5 || it == -1 } ?: 0,
+            holiday = m.e("holiday", HolidayRule.KEEP),
         )
     }
 
@@ -242,6 +248,20 @@ object Codec {
         return day to DayFocus(text, (m["ref"] as? String)?.takeIf { it.startsWith("i/") || it.startsWith("l/") }, m.b("done"))
     }
 
+    // ---------- life ----------
+    fun lifeToMap(l: Life): Map<String, Any?> = linkedMapOf<String, Any?>("years" to l.years, "chapters" to l.chapters.map { c ->
+        linkedMapOf<String, Any?>("id" to c.id, "name" to c.name, "start" to Dates.dateStr(c.start), "color" to c.color).apply { if (c.end != null) put("end", Dates.dateStr(c.end)) }
+    }).apply { if (l.birth != null) put("birth", Dates.dateStr(l.birth)) }
+
+    fun lifeFromMap(m: Map<String, Any?>?): Life {
+        if (m == null) return Life()
+        return Life(Dates.parseDate(m["birth"] as? String), m.i("years", 100).coerceIn(60, 120), m.objs("chapters").mapNotNull { c ->
+            val start = Dates.parseDate(c["start"] as? String) ?: return@mapNotNull null
+            val name = c.s("name").trim().take(40).ifEmpty { return@mapNotNull null }
+            Chapter(c.s("id").ifEmpty { Defaults.newId() }, name, start, Dates.parseDate(c["end"] as? String)?.takeIf { it >= start }, c.l("color", LifeGrid.COLORS[0]))
+        }.sortedBy { it.start })
+    }
+
     // ---------- whole file ----------
     fun toJson(d: AppData): String = Json.write(
         linkedMapOf(
@@ -260,6 +280,7 @@ object Codec {
             "holidaysSeeded" to d.holidaysSeeded,
             "dayNames" to d.dayNames.entries.sortedBy { it.key }.map { linkedMapOf("date" to Dates.dateStr(it.key), "name" to it.value) },
             "focus" to d.focus.entries.sortedBy { it.key }.map { focusToMap(it.key, it.value) },
+            "life" to lifeToMap(d.life),
         ),
     )
 
@@ -284,6 +305,7 @@ object Codec {
                 if (name.isEmpty()) null else day to name
             }.toMap(),
             focus = m.objs("focus").mapNotNull { focusFromMap(it) }.toMap(),
+            life = lifeFromMap(m["life"] as? Map<String, Any?>),
         )
     }
 }

@@ -16,6 +16,7 @@ object SpeechChecks {
         if (x.timeChoices.isNotEmpty()) append(" ?").append(x.timeChoices.joinToString("/") { it.time.toString() + (it.end?.let { e -> "-$e" } ?: "") }).append(" '").append(x.timeWords).append("'")
         if (x.dateChoices.isNotEmpty()) append(" d?").append(x.dateChoices.joinToString("/"))
         if (x.repeat.isRepeating) append(" rep=").append(x.repeat.freq).append(x.repeat.interval).append(x.repeat.byDays)
+        SmartWords.rule(x.repeat, x.date)?.let { append(" {").append(it).append("}") }; if (x.repeat.holiday != HolidayRule.KEEP) append(" ").append(x.repeat.holiday)
         if (x.priority != Priority.NONE) append(" ").append(x.priority); x.reminders?.let { append(" rem=").append(it) }
         if (x.tentative) append(" tentative"); x.category?.let { append(" #").append(it) }; x.listId?.let { append(" list=").append(it) }
         if (x.note.isNotEmpty()) append("  // ").append(x.note)
@@ -254,6 +255,18 @@ order pizza tonight
     T [Order pizza tonight] 2026-12-25  // You said tonight. Add a time if you want one.
 file ITR by 31st July
     T [File ITR] 2027-07-31 #finance
+send the invoice on the last working day of every month
+    T [Send the invoice] 2026-12-31 rep=MONTHLY1[] {last working day} #finance
+submit the timesheet every last working day of the month at 6 pm
+    T [Submit the timesheet] 2026-12-31 18:00 rep=MONTHLY1[] {last working day} #work
+clean the car every 2nd Saturday
+    T [Clean the car] 2027-01-09 rep=MONTHLY1[6] {2nd Saturday}
+pay the maid every month on the first working day
+    T [Pay the maid] 2027-01-01 rep=MONTHLY1[] {first working day} #finance
+stand up at 3 pm every working day
+    T [Stand up] 2026-12-25 15:00 rep=DAILY1[] SKIP
+team call every Friday at 9 pm except holidays
+    T [Team call] 2026-12-25 21:00 rep=WEEKLY1[] SKIP #work
 drink water every day
     T [Drink water] 2026-12-25 rep=DAILY1[]
 read a book every night

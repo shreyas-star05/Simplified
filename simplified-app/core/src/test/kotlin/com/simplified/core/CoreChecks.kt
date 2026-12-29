@@ -25,7 +25,7 @@ object CoreChecks {
 
     fun run(): Pair<Int, List<String>> {
         failures.clear(); count = 0
-        recurrence(); rrules(); layouts(); codec(); sync(); imports(); masking(); reminders(); timeline(); export(); holidayPaste(); priorities(); today(); v12(); speech()
+        recurrence(); rrules(); layouts(); codec(); sync(); imports(); masking(); reminders(); timeline(); export(); holidayPaste(); smartRepeats(); life(); priorities(); today(); v12(); speech()
         return count to failures.toList()
     }
 
@@ -94,12 +94,114 @@ object CoreChecks {
         check("repeating span covering month start", Recurrence.occurrences(monthlySpanEnd, d("2026-12-01"), d("2026-12-01")).size == 1)
     }
 
+    private fun smartRepeats() {
+        val year = AppData(layers = Holidays.builtIn())
+        val off = year.daysOff
+        fun dates(it: Item, from: String, to: String, o: DaysOff = off) = Recurrence.startDates(it, d(from), d(to), o).map { x -> x.toString() }
+        fun mk(date: String, r: Repeat, o: DaysOff = off) = Recurrence.aligned(item("s", date) { it.copy(repeat = r) }, o)
+        // last working day: 31 Jan 2027 is a Sunday, 31 Mar a Wednesday, 30 Apr a Friday
+        val lwd = mk("2026-12-30", Repeat(Freq.MONTHLY, monthRule = MonthRule.WORKDAY, nth = -1))
+        eq("last working day starts on it", lwd.date, d("2026-12-31"))
+        eq("last working day of each month", dates(lwd, "2026-12-01", "2027-05-31"), listOf("2026-12-31", "2027-01-29", "2027-02-26", "2027-03-31", "2027-04-30", "2027-05-31"))
+        eq("first working day steps over a holiday", dates(mk("2027-04-20", Repeat(Freq.MONTHLY, monthRule = MonthRule.WORKDAY, nth = 1)), "2027-05-01", "2027-06-30"), listOf("2027-05-03", "2027-06-01"))
+        // 2nd Saturday
+        val sat = mk("2027-01-01", Repeat(Freq.MONTHLY, monthRule = MonthRule.WEEKDAY, nth = 2, byDays = listOf(6)))
+        eq("every 2nd Saturday", dates(sat, "2027-01-01", "2027-04-30"), listOf("2027-01-09", "2027-02-13", "2027-03-13", "2027-04-10"))
+        eq("5th Saturdays only where there is one", dates(mk("2027-01-01", Repeat(Freq.MONTHLY, monthRule = MonthRule.WEEKDAY, nth = 5, byDays = listOf(6))), "2027-01-01", "2027-07-31"), listOf("2027-01-30", "2027-05-29", "2027-07-31"))
+        eq("last day of the month", dates(mk("2027-01-10", Repeat(Freq.MONTHLY, monthRule = MonthRule.LAST_DAY)), "2027-01-01", "2027-03-31"), listOf("2027-01-31", "2027-02-28", "2027-03-31"))
+        eq("every 2 months keeps the rule", dates(mk("2027-01-01", Repeat(Freq.MONTHLY, 2, monthRule = MonthRule.WEEKDAY, nth = 2, byDays = listOf(6))), "2027-01-01", "2027-06-30"), listOf("2027-01-09", "2027-03-13", "2027-05-08"))
+        eq("every Friday picked on a Wednesday", mk("2026-12-30", Repeat(Freq.WEEKLY, byDays = listOf(5))).date, d("2027-01-01"))
+        eq("every 2 weeks keeps its weeks", mk("2026-12-30", Repeat(Freq.WEEKLY, 2, byDays = listOf(1))).let { it.date to dates(it, "2026-12-30", "2027-02-01") }, d("2027-01-11") to listOf("2027-01-11", "2027-01-25"))
+        // days off
+        val fri = mk("2027-03-19", Repeat(Freq.WEEKLY, holiday = HolidayRule.SKIP))
+        eq("weekly skips a holiday", dates(fri, "2027-03-15", "2027-04-05"), listOf("2027-03-19", "2027-04-02"))
+        eq("or moves to the working day before", dates(fri.copy(repeat = fri.repeat.copy(holiday = HolidayRule.BEFORE)), "2027-03-20", "2027-04-05"), listOf("2027-03-25", "2027-04-02"))
+        eq("or after, past the weekend", dates(fri.copy(repeat = fri.repeat.copy(holiday = HolidayRule.AFTER)), "2027-03-20", "2027-04-05"), listOf("2027-03-29", "2027-04-02"))
+        eq("a moved day is found from inside a small range", dates(fri.copy(repeat = fri.repeat.copy(holiday = HolidayRule.AFTER)), "2027-03-29", "2027-03-29"), listOf("2027-03-29"))
+        eq("a weekly Saturday is not a day off by itself", dates(mk("2027-01-02", Repeat(Freq.WEEKLY, holiday = HolidayRule.SKIP)), "2027-01-01", "2027-01-31"), listOf("2027-01-02", "2027-01-09", "2027-01-16", "2027-01-23", "2027-01-30"))
+        val emi = item("emi", "2026-11-08") { it.copy(repeat = Repeat(Freq.MONTHLY, holiday = HolidayRule.BEFORE)) }
+        eq("EMI on the 8th, working day before", dates(emi, "2026-11-01", "2027-02-28"), listOf("2026-11-06", "2026-12-08", "2027-01-08", "2027-02-08"))
+        eq("every working day", dates(mk("2027-01-22", Repeat(Freq.DAILY, holiday = HolidayRule.SKIP)), "2027-01-22", "2027-01-29"), listOf("2027-01-22", "2027-01-25", "2027-01-27", "2027-01-28", "2027-01-29"))
+        eq("skipping one date still works", dates(lwd.copy(repeat = lwd.repeat.copy(exDates = setOf(d("2027-01-29")))), "2027-01-01", "2027-02-28"), listOf("2027-02-26"))
+        eq("until is kept", dates(lwd.copy(repeat = lwd.repeat.copy(until = d("2027-02-10"))), "2026-12-01", "2027-05-31"), listOf("2026-12-31", "2027-01-29"))
+        // the office list decides for its own year
+        val office = year.copy(layers = year.layers + LayerEntry("o", LayerKind.OFFICE, "Founders day", d("2027-01-29")))
+        eq("office list replaces public holidays that year", dates(lwd, "2027-01-01", "2027-01-31", office.daysOff), listOf("2027-01-28"))
+        check("and a public holiday is a working day then", !office.daysOff.isOff(d("2027-01-26")) && off.isOff(d("2027-01-26")))
+        eq("reads the calendar's own list", CalendarIndex(office.copy(items = listOf(lwd)), d("2027-01-01"), d("2027-01-31")).occs.map { it.start }, listOf(d("2027-01-28")))
+        // words
+        eq("words: last working day", Recurrence.describe(lwd.repeat, lwd.date), "last working day of every month")
+        eq("words: 2nd Saturday", Recurrence.describe(sat.repeat.copy(holiday = HolidayRule.SKIP), sat.date), "2nd Saturday of every month, not on holidays")
+        eq("words: EMI", Recurrence.describe(emi.repeat, emi.date), "every month on the 8th, or the working day before")
+        for (w in listOf("last working day", "first working day", "2nd Saturday", "last Friday", "last day")) eq("words round trip: $w", SmartWords.rule(SmartWords.read(w)!!, d("2027-01-01")), w)
+        // said on Christmas Day, a Friday
+        val spoken = Speech.parse("team call every Friday at 9 pm except holidays", SpeechChecks.now, year).single()
+        eq("spoken: the first one isn't on a holiday", spoken.date to spoken.repeat.holiday, d("2027-01-01") to HolidayRule.SKIP)
+        eq("spoken: every working day", Speech.parse("stand up at 3 pm every working day", SpeechChecks.now, year).single().date, d("2026-12-28"))
+        eq("no rule in plain words", SmartWords.read("every month"), null)
+        // saving, older files, and Claude's code
+        eq("saved and read back", Codec.repeatFromMap(Codec.repeatToMap(sat.repeat.copy(holiday = HolidayRule.AFTER))), sat.repeat.copy(holiday = HolidayRule.AFTER))
+        val b = ImportCode.parse("""{"v":1,"items":[{"title":"Timesheet","date":"2027-01-05","repeat":"monthly","on":"last working day"},{"title":"Call","date":"2027-03-26","repeat":"weekly","holidays":"before"}]}""", year, 0)
+        eq("from Claude's code", b.items.map { it.date to Recurrence.describe(it.repeat, it.date) }, listOf(d("2027-01-29") to "last working day of every month", d("2027-03-26") to "every Fri, or the working day before"))
+        val again = ImportCode.parse(Json.write(mapOf("v" to 1, "items" to b.items.map { ImportCode.itemToClaude(it, year) })), year, 0)
+        eq("and out again", again.items.map { it.repeat }, b.items.map { it.repeat })
+        // the phone calendar
+        val end = d("2027-12-31")
+        val row = SyncLogic.toRow(lwd, zone, 60, off, end)
+        eq("working days go out as dates", listOf(row.rrule, row.rdate!!.split(",").size, row.rdate!!.take(17), row.duration, row.dtEnd), listOf(null, 13, "20261231,20270129", "P1D", null))
+        val row2 = SyncLogic.toRow(emi.copy(time = LocalTime.of(10, 0)), zone, 60, off, d("2026-12-31"))
+        eq("a moved day is left out and added", listOf(row2.rrule, row2.exdate, row2.rdate), listOf("FREQ=MONTHLY", "20261108T043000Z", "20261106T043000Z"))
+        eq("2nd Saturday goes out as a rule", SyncLogic.toRow(sat, zone, 60, off, end).let { it.rrule to it.rdate }, "FREQ=MONTHLY;BYDAY=2SA" to null)
+        val linked = lwd.copy(sync = SyncMeta(7, SyncLogic.signatureHash(lwd, off, end)))
+        val cal = CalRow(7, "s", "", row.dtStart, null, "P1D", true, null, null, false, false, false, "s")
+        val quiet = SyncLogic.plan(year.copy(items = listOf(linked)), listOf(cal), zone, d("2026-12-31").atStartOfDay(zone).toInstant().toEpochMilli())
+        check("nothing to do when nothing changed", quiet.isEmpty) { quiet.toString() }
+        val renamed = SyncLogic.plan(year.copy(items = listOf(linked)), listOf(cal.copy(title = "Timesheet", dirty = true)), zone, d("2026-12-31").atStartOfDay(zone).toInstant().toEpochMilli()).changedItems.single()
+        eq("renamed on the phone, still the last working day", renamed.title to renamed.repeat, "Timesheet" to lwd.repeat)
+        eq("a new office list is sent to the phone", SyncLogic.plan(office.copy(items = listOf(linked)), listOf(cal), zone, d("2026-12-31").atStartOfDay(zone).toInstant().toEpochMilli()).updateRows.size, 1)
+        val hint = SyncLogic.plan(year, listOf(CalRow(9, "Timesheet", "repeat: last working day of every month\nfrom: Claude", d("2027-01-04").atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(), d("2027-01-05").atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(), null, true, null, null, false, false, false, null)), zone, 0).newItems.single().second
+        eq("Claude can say it in the notes", listOf(hint.date, hint.notes, SmartWords.rule(hint.repeat, hint.date)), listOf(d("2027-01-29"), "", "last working day"))
+        eq("plain items keep their old signature", SyncLogic.signature(item("p", "2027-01-01")), "p|2027-01-01|null|2027-01-01|null|null|[]||false")
+    }
+
+    private fun life() {
+        val b = d("2000-02-29")
+        eq("born today is the first box", LifeGrid.boxOf(b, b), LifeGrid.Box(0, 0))
+        eq("before birth has no box", LifeGrid.boxOf(b, d("2000-02-28")), null)
+        eq("29 Feb turns one on 1 March", LifeGrid.boxOf(b, d("2001-03-01")), LifeGrid.Box(1, 0))
+        eq("and the day before is the last box", LifeGrid.boxOf(b, d("2001-02-28")), LifeGrid.Box(0, 51))
+        val birth = d("1998-07-14")
+        var day = birth; var prev = LifeGrid.Box(0, -1); var ok = true
+        while (day < d("2030-01-01")) {
+            val x = LifeGrid.boxOf(birth, day)!!
+            if (x.week !in 0..51 || day < LifeGrid.first(birth, x) || day > LifeGrid.last(birth, x) || x.age < prev.age || (x.age == prev.age && x.week < prev.week)) ok = false
+            prev = x; day = day.plusDays(1)
+        }
+        check("every day has one box, in order", ok)
+        val l = Life(birth, 90, listOf(Chapter("a", "College", d("2016-08-01"), d("2020-05-31")), Chapter("b", "Job", d("2020-07-01")), Chapter("c", "Pune", d("2019-01-01"), d("2019-12-31"))))
+        fun ch(s: String) = LifeGrid.chapterOf(l, LifeGrid.boxOf(birth, d(s))!!, d("2026-12-30"))?.name
+        eq("chapters", listOf(ch("2017-01-01"), ch("2019-06-01"), ch("2020-06-15"), ch("2026-12-30"), ch("2027-06-01")), listOf("College", "Pune", null, "Job", null))
+        eq("stats", LifeGrid.stats(l, d("2026-12-30")).let { listOf(it!!.age, it.weeksLived, it.weeksLeft, it.percent, it.weeksToBirthday) }, listOf(28, 28 * 52 + 24, 90 * 52 - (28 * 52 + 24), 31, 28))
+        eq("nothing without a birth date", LifeGrid.stats(Life(), d("2026-12-30")), null)
+        val data = AppData(life = l, layers = listOf(LayerEntry("g", LayerKind.GOAL, "Run a marathon", d("2028-01-16"))), items = listOf(item("Goa", "2026-12-14") { it.copy(endDate = d("2026-12-18")) }, item("Day out", "2026-12-14")))
+        eq("goals and trips are marked", LifeGrid.marks(data).values.flatten().toSet(), setOf("Run a marathon", "Goa"))
+        eq("saved and read back", Codec.fromJson(Codec.toJson(data)).life, l.copy(chapters = l.chapters.sortedBy { it.start }))
+        eq("an older file has no life grid", Codec.fromJson("""{"format":"simplified-data"}""").life, Life())
+        val code = ImportCode.parse("""{"v":1,"life":{"birth":"1998-07-14","chapters":[{"name":"School","start":"2004-06-01","end":"2014-05-31"},{"name":"Job","start":"2020-07-01"}]}}""", AppData(), 0)
+        eq("chapters from a code get their own colours", code.life!!.chapters.map { it.color }, LifeGrid.COLORS.take(2))
+        check("your birth date is never in an export", "1998" !in Exporter.code(data, d("2026-12-01"), d("2026-12-31")))
+    }
+
     private fun rrules() {
         val r = Repeat(Freq.WEEKLY, 2, listOf(5, 1), until = d("2027-03-31"))
         val rule = Recurrence.toRRule(r)
         eq("rrule text", rule, "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,FR;UNTIL=20270331T235959Z")
         eq("rrule round trip", Recurrence.fromRRule(rule), Repeat(Freq.WEEKLY, 2, listOf(1, 5), d("2027-03-31")))
-        eq("nth weekday not supported", Recurrence.fromRRule("FREQ=MONTHLY;BYDAY=2SA"), null)
+        eq("nth weekday", Recurrence.fromRRule("FREQ=MONTHLY;BYDAY=2SA"), Repeat(Freq.MONTHLY, byDays = listOf(6), monthRule = MonthRule.WEEKDAY, nth = 2))
+        eq("nth weekday the other way", Recurrence.fromRRule("FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1"), Repeat(Freq.MONTHLY, byDays = listOf(5), monthRule = MonthRule.WEEKDAY, nth = -1))
+        eq("last weekday of the month", Recurrence.fromRRule("FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"), Repeat(Freq.MONTHLY, monthRule = MonthRule.WORKDAY, nth = -1))
+        eq("last day of the month", Recurrence.fromRRule("FREQ=MONTHLY;BYMONTHDAY=-1"), Repeat(Freq.MONTHLY, monthRule = MonthRule.LAST_DAY))
+        eq("a rule it can't show", Recurrence.fromRRule("FREQ=MONTHLY;BYDAY=2SA,4SA"), null)
         eq("plain monthly", Recurrence.fromRRule("RRULE:FREQ=MONTHLY"), Repeat(Freq.MONTHLY))
         eq("duration P1D", Recurrence.durationSeconds("P1D"), 86400L)
         eq("duration PT1H30M", Recurrence.durationSeconds("PT1H30M"), 5400L)

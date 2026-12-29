@@ -29,7 +29,7 @@ object Reminders {
         for (item in data.items) {
             if (item.reminders.isEmpty()) continue
             val cat = data.category(item.category)
-            for (occ in Recurrence.occurrences(item, from, to)) {
+            for (occ in Recurrence.occurrences(item, from, to, data.daysOff)) {
                 if (item.type == ItemType.TASK && item.isDoneOn(occ.start)) continue
                 val base = LocalDateTime.of(occ.start, item.time ?: allDayAt)
                 for (m in item.reminders) {

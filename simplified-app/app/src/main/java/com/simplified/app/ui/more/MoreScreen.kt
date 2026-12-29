@@ -144,6 +144,7 @@ fun MoreScreen(data: AppData, app: SimplifiedApp, actions: Actions) {
         }
         SectionTitle("Everything else")
         Panel(padding = 8.dp) {
+            SettingRow("Life grid", if (data.life.birth == null) "Your life in weeks, with its chapters" else "Your life in weeks · ${data.life.chapters.size} chapter${if (data.life.chapters.size == 1) "" else "s"}", { actions.go(Overlay.LifeGrid) }, Ic.Year)
             SettingRow("Friday review", "Your week: what got done, what's still open, what's next", {
                 actions.go(Overlay.Review(Dates.weekStartOf(LocalDate.now(), s.weekStart)))
             }, Ic.Review)

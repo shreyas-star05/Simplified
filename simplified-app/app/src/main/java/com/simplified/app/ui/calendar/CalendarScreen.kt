@@ -163,7 +163,7 @@ fun CalendarScreen(data: AppData, cal: CalState, today: LocalDate, actions: Acti
                 CalView.MONTH -> MonthView(data, cal, today, base, pager, actions)
                 CalView.WEEK -> WeekView(data, cal, today, actions)
                 CalView.AGENDA -> AgendaView(data, cal, today, actions)
-                CalView.YEAR -> YearView(data, cal, today) { d ->
+                CalView.YEAR -> YearView(data, cal, today, onLife = { actions.go(com.simplified.app.ui.Overlay.LifeGrid) }) { d ->
                     cal.selected = d
                     cal.view = CalView.MONTH
                     scope.launch { pager.scrollToPage(CENTER + monthsBetween(base, YearMonth.from(d))) }

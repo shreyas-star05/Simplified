@@ -93,14 +93,16 @@ class SyncEngine(private val ctx: Context, private val store: Store, private val
         plan.markClean.forEach { (ev, id) -> PhoneCalendar.markClean(cr, ev, id) }
         plan.removeReminderRows.forEach { PhoneCalendar.dropReminders(cr, it) }
         val dur = data.settings.defaultDurationMin
+        val off = data.daysOff
+        val far = SyncLogic.until(java.time.LocalDate.now(zone))
         val pushed = HashMap<String, SyncMeta>()
         for ((ev, item) in plan.updateRows) {
-            val h = SyncLogic.signatureHash(item)
-            if (PhoneCalendar.update(cr, calId, ev, item.id, SyncLogic.toRow(item, zone, dur), h)) pushed[item.id] = SyncMeta(ev, h)
+            val h = SyncLogic.signatureHash(item, off, far)
+            if (PhoneCalendar.update(cr, calId, ev, item.id, SyncLogic.toRow(item, zone, dur, off, far), h)) pushed[item.id] = SyncMeta(ev, h)
         }
         for (item in plan.insertRows) {
-            val h = SyncLogic.signatureHash(item)
-            PhoneCalendar.insert(cr, calId, item.id, SyncLogic.toRow(item, zone, dur), h)?.let { pushed[item.id] = SyncMeta(it, h) }
+            val h = SyncLogic.signatureHash(item, off, far)
+            PhoneCalendar.insert(cr, calId, item.id, SyncLogic.toRow(item, zone, dur, off, far), h)?.let { pushed[item.id] = SyncMeta(it, h) }
         }
         val newItems = plan.newItems.map { it.second }
         val changed = plan.changedItems.associateBy { it.id }

@@ -149,6 +149,7 @@ object PhoneCalendar {
         put(Events.EVENT_TIMEZONE, r.timezone)
         if (r.rrule != null) put(Events.RRULE, r.rrule) else putNull(Events.RRULE)
         if (r.exdate != null) put(Events.EXDATE, r.exdate) else putNull(Events.EXDATE)
+        if (r.rdate != null) put(Events.RDATE, r.rdate) else putNull(Events.RDATE)
         put(Events.AVAILABILITY, if (r.tentative) Events.AVAILABILITY_TENTATIVE else Events.AVAILABILITY_BUSY)
         put(Events.STATUS, if (r.tentative) Events.STATUS_TENTATIVE else Events.STATUS_CONFIRMED)
         put(Events.HAS_ALARM, 0)

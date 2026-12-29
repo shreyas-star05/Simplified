@@ -51,6 +51,7 @@ jobs:
           ls -la ../Simplified.apk
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true # the release and the results branch carry the APK too
         with:
           name: simplified-apk
           path: Simplified.apk

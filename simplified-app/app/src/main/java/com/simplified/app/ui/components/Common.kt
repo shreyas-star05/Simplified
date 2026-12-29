@@ -445,9 +445,11 @@ fun EmptyNote(title: String, text: String, modifier: Modifier = Modifier) {
 
 // ------------------------------------------------------------------ pickers
 
+/** [typed] opens on typing the date, for days that are years away. */
 @Composable
-fun DatePickDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
-    val state = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+fun DatePickDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit, typed: Boolean = false) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        initialDisplayMode = if (typed) androidx.compose.material3.DisplayMode.Input else androidx.compose.material3.DisplayMode.Picker)
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {

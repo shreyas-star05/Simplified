@@ -100,11 +100,12 @@ On my phone: create the event in the calendar named "Simplified" (find its id by
   tentative: yes
   priority: high   (or medium / low; for tasks)
   focus: yes   (makes it that day's one focus, shown at the top of Today)
+  repeat: last working day of every month   (also: 1st working day, 2nd Saturday, last day, every working day; add "skip holidays" if I want that)
   from: Claude
 Multi-day plans: an all-day event across the days, or one timed event from the start time to the end time.
 On a computer: give me a Simplified code to paste into the app instead:
 ```simplified
-{"v":1,"items":[{"title":"...","date":"YYYY-MM-DD","time":"HH:MM","end":"YYYY-MM-DD","endTime":"HH:MM","category":"work","type":"task","priority":"high","focus":true,"repeat":"weekly","dots":[{"date":"YYYY-MM-DD","time":"HH:MM","label":"..."}],"remind":[15]}],"lists":[{"title":"...","category":"family","tasks":[{"text":"...","section":"...","due":"YYYY-MM-DD"}]}],"focus":[{"date":"YYYY-MM-DD","text":"The one thing that matters that day"}]}
+{"v":1,"items":[{"title":"...","date":"YYYY-MM-DD","time":"HH:MM","end":"YYYY-MM-DD","endTime":"HH:MM","category":"work","type":"task","priority":"high","focus":true,"repeat":"weekly","dots":[{"date":"YYYY-MM-DD","time":"HH:MM","label":"..."}],"remind":[15]},{"title":"...","date":"YYYY-MM-DD","repeat":"monthly","on":"last working day","holidays":"skip | before | after"}],"lists":[{"title":"...","category":"family","tasks":[{"text":"...","section":"...","due":"YYYY-MM-DD"}]}],"focus":[{"date":"YYYY-MM-DD","text":"The one thing that matters that day"}]}
 ```
 """.trim()
 }
@@ -325,7 +326,14 @@ fun ImportScreen(initial: String, data: AppData, actions: Actions) {
                     }
                 }
             }
-            val count = b.items.count { it.id !in skipped } + b.lists.size + b.layers.size + b.focus.size
+            b.life?.let { l ->
+                SectionTitle("Life grid")
+                Panel {
+                    if (l.birth != null) Text("Birth date, ${Dates.shortDay(l.birth!!)} ${l.birth!!.year}", color = t.ink, modifier = Modifier.padding(vertical = 4.dp))
+                    l.chapters.forEach { c -> Text("${c.name} · ${Dates.monthShort(c.start.monthValue)} ${c.start.year} to ${c.end?.let { e -> "${Dates.monthShort(e.monthValue)} ${e.year}" } ?: "now"}", color = t.ink, modifier = Modifier.padding(vertical = 4.dp)) }
+                }
+            }
+            val count = b.items.count { it.id !in skipped } + b.lists.size + b.layers.size + b.focus.size + (if (b.life != null) 1 else 0)
             Spacer(Modifier.height(16.dp))
             PillButton(if (count == 0) "Nothing to add" else "Add $count to Simplified", {
                 store.importBundle(b, skipped)

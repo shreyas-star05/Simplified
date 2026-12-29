@@ -278,6 +278,7 @@ private fun OverlayContent(o: Overlay, app: SimplifiedApp, data: AppData, today:
         Overlay.Privacy -> PrivacyPage(data, actions)
         Overlay.About -> AboutPage(actions)
         is Overlay.Review -> com.simplified.app.ui.today.ReviewScreen(o.weekStart, data, today, actions)
+        Overlay.LifeGrid -> com.simplified.app.ui.more.LifeScreen(data, today, actions)
         Overlay.WidgetPage -> com.simplified.app.ui.more.WidgetPage(data, actions)
         is Overlay.Speak -> com.simplified.app.ui.speak.SpeakScreen(o, data, today, actions)
     }

@@ -40,7 +40,7 @@ class CalendarIndex(val data: AppData, val from: LocalDate, val to: LocalDate, i
 
     val occs: List<Occ> = data.items.asSequence()
         .filter { it.category !in hidden }
-        .flatMap { Recurrence.occurrences(it, from, to).asSequence() }
+        .flatMap { Recurrence.occurrences(it, from, to, data.daysOff).asSequence() }
         .toList()
 
     val dueTasks: List<Pair<LocalDate, DueTask>> = data.lists.asSequence()

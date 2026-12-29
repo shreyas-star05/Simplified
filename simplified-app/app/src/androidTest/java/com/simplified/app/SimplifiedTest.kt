@@ -20,6 +20,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
@@ -539,14 +542,14 @@ class SimplifiedTest {
         val fri = today.plusDays(((5 - today.dayOfWeek.value + 7) % 7).toLong()).atTime(21, 0).atZone(zone).toInstant().toEpochMilli()
         cr.insert(Events.CONTENT_URI, ContentValues().apply {
             put(Events.CALENDAR_ID, calId)
-            put(Events.TITLE, "Terumo cadence")
+            put(Events.TITLE, "Client cadence")
             put(Events.DTSTART, fri)
             put(Events.DURATION, "PT1H")
             put(Events.RRULE, "FREQ=WEEKLY;BYDAY=FR")
             put(Events.EVENT_TIMEZONE, zone.id)
         })
         runBlocking { app.sync.syncNow("test: weekly") }
-        val weekly: Item? = app.store.data.value.items.firstOrNull { it.title == "Terumo cadence" }
+        val weekly: Item? = app.store.data.value.items.firstOrNull { it.title == "Client cadence" }
         assertNotNull(weekly)
         assertEquals(Freq.WEEKLY, weekly!!.repeat.freq)
         assertEquals(listOf(5), weekly.repeat.byDays)
@@ -568,12 +571,88 @@ class SimplifiedTest {
         assertEquals("i/" + forms!!.id, app.store.data.value.focus[today.plusDays(1)]?.ref)
         assertEquals(ItemType.TASK, forms.type)
 
+        // Smart repeats: the phone calendar shows the same days as the app, holidays and all
+        val off = app.store.data.value.daysOff
+        fun smart(title: String, r: com.simplified.core.Repeat, time: LocalTime? = null) = com.simplified.core.Recurrence.aligned(
+            Item("smart-$title", title, date = today, time = time, repeat = r, createdAt = 1), off)
+        val rules = listOf(
+            smart("Last working day", com.simplified.core.Repeat(Freq.MONTHLY, monthRule = com.simplified.core.MonthRule.WORKDAY, nth = -1)),
+            smart("Second Saturday", com.simplified.core.Repeat(Freq.MONTHLY, monthRule = com.simplified.core.MonthRule.WEEKDAY, nth = 2, byDays = listOf(6))),
+            smart("Month end", com.simplified.core.Repeat(Freq.MONTHLY, monthRule = com.simplified.core.MonthRule.LAST_DAY)),
+            smart("Friday call", com.simplified.core.Repeat(Freq.WEEKLY, byDays = listOf(5), holiday = com.simplified.core.HolidayRule.BEFORE), LocalTime.of(21, 0)),
+            smart("Working days", com.simplified.core.Repeat(Freq.DAILY, holiday = com.simplified.core.HolidayRule.SKIP), LocalTime.of(15, 0)),
+        )
+        rule.runOnUiThread { rules.forEach { app.store.upsertItem(it) } }
+        runBlocking { app.sync.syncNow("test: smart repeats") }
+        val until = today.plusMonths(6)
+        for (r in rules) {
+            val want = com.simplified.core.Recurrence.startDates(r, today.plusDays(1), until, off)
+            val z = if (r.time == null) java.time.ZoneOffset.UTC else zone
+            val row = app.store.data.value.item(r.id)!!.sync.eventId!!
+            val uri2 = android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon().also {
+                ContentUris.appendId(it, today.atStartOfDay(zone).toInstant().toEpochMilli()); ContentUris.appendId(it, until.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli())
+            }.build()
+            val got = ArrayList<LocalDate>()
+            cr.query(uri2, arrayOf("begin"), "event_id=?", arrayOf(row.toString()), "begin")!!.use { c -> while (c.moveToNext()) got += java.time.Instant.ofEpochMilli(c.getLong(0)).atZone(z).toLocalDate() }
+            assertEquals(r.title, want, got.filter { it > today && it <= until })
+        }
+
         // Nothing left to do on a second pass
         result = runBlocking { app.sync.syncNow("test: idle") }
         assertEquals("Up to date", result)
         rule.runOnUiThread { rule.activity.showDate(today) }
         tap("tab-more")
         tapText("Phone calendar link"); shot("19-claude-link-on")
+    }
+
+    @Test
+    fun a7_smart_repeats_and_life() {
+        // a repeat on the last working day, set in the editor
+        rule.runOnUiThread { rule.activity.showDate(today) }
+        rule.runOnUiThread { app.store.upsertItem(Item("ts", "Submit timesheet", "", ItemType.TASK, "work", today, repeat = com.simplified.core.Repeat(Freq.MONTHLY), createdAt = 1)) }
+        tap("tab-today")
+        rule.waitUntil(8_000) { rule.onAllNodesWithText("Submit timesheet").fetchSemanticsNodes().isNotEmpty() }
+        tapTextScrolledToday("Submit timesheet")
+        rule.waitUntil(8_000) { rule.onAllNodesWithText("A working day").fetchSemanticsNodes().isNotEmpty() }
+        tapTextScrolled("A weekday"); tapTextScrolled("Skip it")
+        rule.onNodeWithText("The last day").performScrollTo(); shot("60-repeat-weekday")
+        tapTextScrolled("A working day")
+        rule.onAllNodesWithText("Last working day of every month")[0].performScrollTo(); shot("61-repeat-last-working-day")
+        tapText("Save")
+        val saved = app.store.data.value.item("ts")!!
+        assertEquals(com.simplified.core.MonthRule.WORKDAY, saved.repeat.monthRule)
+        assertEquals("starts on a real last working day", app.store.data.value.daysOff.workingDayOf(saved.date, -1), saved.date)
+
+        // the life grid, from the Year view
+        tap("tab-calendar"); tap("seg-year"); shot("62-year-with-life"); click("open-life")
+        rule.onNodeWithTag("life-birth").assertExists(); shot("63-life-empty")
+        rule.runOnUiThread {
+            app.store.update { d -> d.copy(life = com.simplified.core.Life(LocalDate.of(2000, 1, 1), 100, listOf(
+                com.simplified.core.Chapter("a", "School", LocalDate.of(2005, 6, 1), LocalDate.of(2015, 5, 31), com.simplified.core.LifeGrid.COLORS[0]),
+                com.simplified.core.Chapter("b", "College", LocalDate.of(2015, 8, 1), LocalDate.of(2021, 6, 30), com.simplified.core.LifeGrid.COLORS[1]),
+                com.simplified.core.Chapter("c", "First job", LocalDate.of(2021, 8, 1), null, com.simplified.core.LifeGrid.COLORS[2])))) }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("life-week").assertExists(); shot("64-life-grid")
+        rule.onNodeWithTag("life-grid").performTouchInput { this.click(androidx.compose.ui.geometry.Offset(width * 0.5f, height * 0.12f)) }
+        rule.waitForIdle()
+        rule.onNodeWithText("age 12", substring = true).assertExists(); rule.onNodeWithText("School", substring = true).assertExists()
+        shot("65-life-tapped")
+        rule.onNodeWithTag("life-add").performScrollTo(); shot("66-life-chapters")
+        click("life-add"); rule.onNodeWithTag("chapter-name").performTextInput("New city"); shot("67-life-new-chapter"); click("chapter-save")
+        assertTrue(app.store.data.value.life.chapters.any { it.name == "New city" })
+        rule.runOnUiThread { app.store.settings { it.copy(theme = ThemeMode.DARK) } }
+        rule.waitForIdle(); rule.onNodeWithTag("life-week").performScrollTo(); shot("68-life-dark")
+        rule.runOnUiThread { app.store.settings { it.copy(theme = ThemeMode.LIGHT) } }
+        back()
+    }
+
+    /** Today is a lazy list: bring the row into view first, then press it through its own action. */
+    private fun tapTextScrolledToday(text: String) {
+        runCatching { rule.onNodeWithTag("today-screen").performScrollToNode(hasText(text)) }
+        rule.waitForIdle()
+        rule.onAllNodesWithText(text)[0].performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
     }
 
     @Test

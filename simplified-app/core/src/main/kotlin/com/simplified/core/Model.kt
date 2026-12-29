@@ -26,16 +26,29 @@ enum class Priority {
     }
 }
 
+/** Which day a monthly repeat falls on. */
+enum class MonthRule { DATE, WEEKDAY, WORKDAY, LAST_DAY }
+
+/** What a repeat does on a day off. */
+enum class HolidayRule { KEEP, SKIP, BEFORE, AFTER }
+
 data class Repeat(
     val freq: Freq = Freq.NONE,
     val interval: Int = 1,
-    /** ISO days of week, 1 = Monday .. 7 = Sunday. Only used for weekly repeats; empty means "the start day". */
+    /** ISO days of week, 1 = Monday .. 7 = Sunday. For weekly repeats (empty means "the start day") and the nth weekday of a month. */
     val byDays: List<Int> = emptyList(),
     val until: LocalDate? = null,
     val count: Int? = null,
     val exDates: Set<LocalDate> = emptySet(),
+    /** Monthly only: the same date, the [nth] weekday ([byDays] names it), the [nth] working day, or the last day. */
+    val monthRule: MonthRule = MonthRule.DATE,
+    /** 1 to 5, or -1 for the last. */
+    val nth: Int = 0,
+    val holiday: HolidayRule = HolidayRule.KEEP,
 ) {
     val isRepeating: Boolean get() = freq != Freq.NONE
+    /** True when the days it lands on depend on the holiday list. */
+    val needsDaysOff: Boolean get() = isRepeating && (holiday != HolidayRule.KEEP || (freq == Freq.MONTHLY && monthRule == MonthRule.WORKDAY))
 }
 
 /** A dot on a multi-day line: a key moment like "Check-in" or "Admission". */
@@ -239,7 +252,11 @@ data class AppData(
     val dayNames: Map<LocalDate, String> = emptyMap(),
     /** Each day's one focus. */
     val focus: Map<LocalDate, DayFocus> = emptyMap(),
+    /** Your life in weeks. */
+    val life: Life = Life(),
 ) {
+    /** The days smart repeats treat as off. */
+    val daysOff: DaysOff by lazy(LazyThreadSafetyMode.PUBLICATION) { DaysOff.of(this) }
     fun category(id: String): Category = categories.firstOrNull { it.id == id } ?: categories.firstOrNull() ?: Defaults.categories().first()
     fun item(id: String): Item? = items.firstOrNull { it.id == id }
     fun list(id: String): TaskList? = lists.firstOrNull { it.id == id }

@@ -286,6 +286,8 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
                 lists = d.lists + b.lists,
                 layers = d.layers + b.layers,
                 focus = d.focus + com.simplified.core.ImportCode.resolveFocus(b, kept.map { it.id }.toSet(), d),
+                // chapters with a name you already have are replaced, so pasting a code twice doesn't double them
+                life = b.life?.let { n -> d.life.copy(birth = n.birth ?: d.life.birth, chapters = (d.life.chapters.filter { c -> n.chapters.none { it.name.equals(c.name, true) } } + n.chapters).sortedBy { it.start }) } ?: d.life,
             )
         }
     }

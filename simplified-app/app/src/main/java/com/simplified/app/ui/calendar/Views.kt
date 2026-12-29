@@ -404,7 +404,7 @@ fun overdueRows(data: AppData, today: LocalDate): List<AgendaRow> {
 // ====================================================================== year
 
 @Composable
-fun YearView(data: AppData, cal: CalState, today: LocalDate, onPick: (LocalDate) -> Unit) {
+fun YearView(data: AppData, cal: CalState, today: LocalDate, onLife: () -> Unit = {}, onPick: (LocalDate) -> Unit) {
     val t = LocalTones.current
     val ui = LocalUi.current
     val year = cal.selected.year
@@ -422,6 +422,8 @@ fun YearView(data: AppData, cal: CalState, today: LocalDate, onPick: (LocalDate)
             Legend(t.accent.copy(alpha = 0.45f), "Busy")
             Legend(t.leave, "Leave")
             Legend(t.holiday, "Holiday")
+            Spacer(Modifier.weight(1f))
+            Text("Life grid", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onLife).testTag("open-life").padding(horizontal = 8.dp, vertical = 8.dp))
         }
         (1..12).chunked(3).forEach { months ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

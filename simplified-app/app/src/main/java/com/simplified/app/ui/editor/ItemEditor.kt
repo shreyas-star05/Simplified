@@ -72,11 +72,14 @@ import com.simplified.core.CatKind
 import com.simplified.core.Dates
 import com.simplified.core.Defaults
 import com.simplified.core.Freq
+import com.simplified.core.HolidayRule
 import com.simplified.core.Item
 import com.simplified.core.ItemType
 import com.simplified.core.Milestone
+import com.simplified.core.MonthRule
 import com.simplified.core.Recurrence
 import com.simplified.core.Repeat
+import com.simplified.core.SmartWords
 import com.simplified.core.Source
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -126,6 +129,7 @@ fun ItemEditor(o: Overlay.EditItem, data: AppData, actions: Actions) {
         }
         if (x.time == null && !multi) x = x.copy(endTime = null)
         x = x.copy(milestones = x.milestones.filter { it.label.isNotBlank() || it.time != null })
+        x = Recurrence.aligned(x, data.daysOff)
         store.upsertItem(x)
         actions.back()
         if (existing == null) actions.snack("Added to ${Dates.shortDay(x.date)}")
@@ -214,7 +218,10 @@ fun ItemEditor(o: Overlay.EditItem, data: AppData, actions: Actions) {
         Panel {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Freq.NONE to "Never", Freq.DAILY to "Daily", Freq.WEEKLY to "Weekly", Freq.MONTHLY to "Monthly", Freq.YEARLY to "Yearly").forEach { (f, label) ->
-                    Chip(label, d.repeat.freq == f, { d = d.copy(repeat = if (f == Freq.NONE) Repeat() else d.repeat.copy(freq = f)) })
+                    Chip(label, d.repeat.freq == f, { d = d.copy(repeat = if (f == Freq.NONE) Repeat() else d.repeat.copy(freq = f,
+                        byDays = if (f == d.repeat.freq) d.repeat.byDays else emptyList(), monthRule = if (f == d.repeat.freq) d.repeat.monthRule else MonthRule.DATE,
+                        // a daily repeat can only skip days off: moving it would land on another of its days
+                        holiday = if (f == Freq.DAILY && d.repeat.holiday != HolidayRule.KEEP) HolidayRule.SKIP else d.repeat.holiday)) })
                 }
             }
             if (d.repeat.isRepeating) {
@@ -234,6 +241,7 @@ fun ItemEditor(o: Overlay.EditItem, data: AppData, actions: Actions) {
                         }
                     }
                 }
+                if (d.repeat.freq == Freq.MONTHLY) MonthRules(d) { d = d.copy(repeat = it) }
                 Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Every", color = t.ink2, fontSize = 14.sp)
                     IconBtn(Ic.Left, "Fewer", { d = d.copy(repeat = d.repeat.copy(interval = (d.repeat.interval - 1).coerceAtLeast(1))) }, size = 36.dp)
@@ -246,7 +254,17 @@ fun ItemEditor(o: Overlay.EditItem, data: AppData, actions: Actions) {
                     Chip(d.repeat.until?.let { "Until ${Dates.shortDay(it)}" } ?: "Forever", d.repeat.until != null, { pick = Pick.UNTIL })
                     if (d.repeat.until != null) IconBtn(Ic.Close, "Repeat forever", { d = d.copy(repeat = d.repeat.copy(until = null)) }, size = 36.dp)
                 }
-                Muted(Recurrence.describe(d.repeat, d.date).replaceFirstChar { it.uppercase() }, Modifier.padding(top = 6.dp))
+                if (!(d.repeat.freq == Freq.MONTHLY && d.repeat.monthRule == MonthRule.WORKDAY)) {
+                    Label("On a day off", Modifier.padding(top = 12.dp, bottom = 8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (listOf(HolidayRule.KEEP to "Keep it", HolidayRule.SKIP to "Skip it") +
+                            if (d.repeat.freq == Freq.DAILY) emptyList() else listOf(HolidayRule.BEFORE to "Working day before", HolidayRule.AFTER to "Working day after")).forEach { (h, label) ->
+                            Chip(label, d.repeat.holiday == h, { d = d.copy(repeat = d.repeat.copy(holiday = h)) })
+                        }
+                    }
+                }
+                Muted(Recurrence.describe(d.repeat, d.date).replaceFirstChar { it.uppercase() }, Modifier.padding(top = 10.dp))
+                NextDays(d, data)
             }
         }
 
@@ -337,6 +355,55 @@ fun ItemEditor(o: Overlay.EditItem, data: AppData, actions: Actions) {
     }
     if (emoji) EmojiDialog(d.emoji, { d = d.copy(emoji = it) }, { emoji = false })
     if (discard) ConfirmDialog("Discard changes?", "What you changed here will be lost.", "Discard", { actions.back() }, { discard = false }, danger = true)
+}
+
+/** Same date, the 2nd Saturday, the last working day, or the last day. */
+@Composable
+private fun MonthRules(d: Item, set: (Repeat) -> Unit) {
+    val t = LocalTones.current
+    val r = d.repeat
+    val dow = r.byDays.firstOrNull() ?: d.date.dayOfWeek.value
+    // the week of the month the picked date is in; the 5th is offered as "last"
+    val week = ((d.date.dayOfMonth - 1) / 7 + 1).let { if (it == 5) -1 else it }
+    FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("On the ${Recurrence.ordinal(d.date.dayOfMonth)}", r.monthRule == MonthRule.DATE, { set(r.copy(monthRule = MonthRule.DATE, nth = 0, byDays = emptyList())) })
+        Chip("A weekday", r.monthRule == MonthRule.WEEKDAY, { if (r.monthRule != MonthRule.WEEKDAY) set(r.copy(monthRule = MonthRule.WEEKDAY, nth = week, byDays = listOf(d.date.dayOfWeek.value))) })
+        Chip("A working day", r.monthRule == MonthRule.WORKDAY, { if (r.monthRule != MonthRule.WORKDAY) set(r.copy(monthRule = MonthRule.WORKDAY, nth = -1, byDays = emptyList(), holiday = HolidayRule.KEEP)) })
+        Chip("The last day", r.monthRule == MonthRule.LAST_DAY, { set(r.copy(monthRule = MonthRule.LAST_DAY, nth = 0, byDays = emptyList())) })
+    }
+    if (r.monthRule == MonthRule.WEEKDAY || r.monthRule == MonthRule.WORKDAY) {
+        FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(1, 2, 3, 4, -1).forEach { n -> Chip(SmartWords.nth(n).replaceFirstChar { it.uppercase() }, r.nth == n, { set(r.copy(nth = n)) }) }
+        }
+    }
+    if (r.monthRule == MonthRule.WEEKDAY) {
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (1..7).forEach { x ->
+                Box(
+                    Modifier.weight(1f).heightIn(min = 38.dp).clip(RoundedCornerShape(10.dp)).background(if (x == dow) t.ink else t.sunken).clickable { set(r.copy(byDays = listOf(x))) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(Dates.dowNarrow(DayOfWeek.of(x)), color = if (x == dow) t.bg else t.ink, fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+/** The next days it really lands on, so a rule can be checked at a glance. */
+@Composable
+private fun NextDays(d: Item, data: AppData) {
+    val r = d.repeat
+    if (r.monthRule == MonthRule.DATE && r.holiday == HolidayRule.KEEP) return
+    val from = maxOf(d.date, LocalDate.now())
+    val days = remember(d.date, r, data.layers, data.settings.workDays) {
+        val x = Recurrence.aligned(d, data.daysOff)
+        Recurrence.startDates(x, minOf(from, x.date), from.plusYears(2), data.daysOff).filter { it >= from }.take(4)
+    }
+    Muted(if (days.isEmpty()) "No days match this in the next two years." else "Next: " + days.joinToString(", ") { Dates.shortDay(it) }, Modifier.padding(top = 4.dp))
+    if (r.needsDaysOff) {
+        val y = from.year
+        Muted(if (y in data.daysOff.officeYears) "Days off are the days outside your work week and your office's $y list." else "Days off are the days outside your work week and the public holidays. Add your office's $y list in More, Layers, and it is used instead.",
+            Modifier.padding(top = 4.dp), size = 12)
+    }
 }
 
 @Composable

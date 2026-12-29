@@ -41,6 +41,8 @@ data class RowValues(
     val rrule: String?,
     val exdate: String?,
     val tentative: Boolean,
+    /** Extra days, for repeats that a plain rule can't say. */
+    val rdate: String? = null,
 )
 
 data class SyncPlan(
@@ -84,6 +86,8 @@ object SyncLogic {
         val priority: Priority? = null,
         /** "focus: yes" makes the item its day's one focus. */
         val focus: Boolean = false,
+        /** "repeat: last working day of every month, skip holidays", for repeats a phone calendar can't hold. */
+        val repeat: Repeat? = null,
     )
 
     fun parseHints(description: String, data: AppData): Hints {
@@ -94,12 +98,13 @@ object SyncLogic {
         var claude = false
         var priority: Priority? = null
         var focus = false
+        var repeat: Repeat? = null
         val dots = ArrayList<Milestone>()
         val keep = ArrayList<String>()
         val cats = data.categories
         for (line in description.lines()) {
             val t = line.trim()
-            val m = Regex("^(category|type|emoji|dot|milestone|tentative|priority|focus|by|from)\\s*[:=]\\s*(.*)$", RegexOption.IGNORE_CASE).find(t)
+            val m = Regex("^(category|type|emoji|dot|milestone|tentative|priority|focus|repeat|by|from)\\s*[:=]\\s*(.*)$", RegexOption.IGNORE_CASE).find(t)
             if (m == null) { keep += line; continue }
             val v = m.groupValues[2].trim()
             when (m.groupValues[1].lowercase()) {
@@ -109,6 +114,7 @@ object SyncLogic {
                 "tentative" -> tentative = v.lowercase() in setOf("yes", "true", "1", "y")
                 "priority" -> priority = Priority.parse(v)
                 "focus" -> focus = v.lowercase() in setOf("yes", "true", "1", "y")
+                "repeat" -> SmartWords.read(v)?.let { repeat = it } ?: run { keep += line }
                 "by", "from" -> claude = claude || v.contains("claude", ignoreCase = true)
                 "dot", "milestone" -> {
                     // "2026-12-16 18:00 Admission" or "2026-12-16 Admission"
@@ -119,28 +125,35 @@ object SyncLogic {
                 }
             }
         }
-        return Hints(category, type, emoji, tentative, dots, claude, keep.joinToString("\n").trim(), priority, focus)
+        return Hints(category, type, emoji, tentative, dots, claude, keep.joinToString("\n").trim(), priority, focus, repeat)
     }
 
     /** The fields of an item that live in the phone calendar, as one string. A change in it means the row needs rewriting. */
-    fun signature(it: Item): String = listOf(
+    fun signature(it: Item, off: DaysOff = DaysOff.NONE, until: LocalDate = it.date): String = (listOf(
         it.title, it.date, it.time, it.lastDate, it.endTime, Recurrence.toRRule(it.repeat), it.repeat.exDates.sorted(), it.notes.trim(), it.tentative,
-    ).joinToString("|")
+    ) + if (it.repeat.needsDaysOff) Recurrence.phoneDates(it, off, until).toList() else emptyList()).joinToString("|")
 
-    fun signatureHash(it: Item): String = Integer.toHexString(signature(it).hashCode())
+    fun signatureHash(it: Item, off: DaysOff = DaysOff.NONE, until: LocalDate = it.date): String = Integer.toHexString(signature(it, off, until).hashCode())
 
-    fun toRow(it: Item, zone: ZoneId, defaultDurationMin: Int): RowValues {
+    /** How far ahead days that depend on holidays are written out for the phone calendar: the end of next year. */
+    fun until(today: LocalDate): LocalDate = LocalDate.of(today.year + 1, 12, 31)
+
+    fun toRow(it: Item, zone: ZoneId, defaultDurationMin: Int, off: DaysOff = DaysOff.NONE, until: LocalDate = it.date): RowValues {
         val rrule = Recurrence.toRRule(it.repeat)
-        val ex = if (it.repeat.exDates.isEmpty()) null else it.repeat.exDates.sorted().joinToString(",") { d ->
+        val (leaveOut, add) = Recurrence.phoneDates(it, off, until)
+        val repeats = rrule != null || add.isNotEmpty()
+        fun dates(days: Collection<LocalDate>): String? = if (days.isEmpty()) null else days.sorted().joinToString(",") { d ->
             if (it.time == null) d.toString().replace("-", "") else LocalDateTime.of(d, it.time).atZone(zone).withZoneSameInstant(ZoneOffset.UTC)
-                .toLocalDateTime().toString().replace("-", "").replace(":", "").take(15) + "Z"
+                .toLocalDateTime().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")) + "Z"
         }
+        val ex = dates(it.repeat.exDates + leaveOut)
+        val extra = dates(add)
         if (it.time == null) {
             // Android stores all-day events at UTC midnight with an exclusive end.
             val start = it.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
             val endExclusive = it.lastDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
             val days = Dates.daysBetween(it.date, it.lastDate) + 1
-            return RowValues(it.title, it.notes, start, if (rrule == null) endExclusive else null, if (rrule == null) null else "P${days}D", true, "UTC", rrule, ex, it.tentative)
+            return RowValues(it.title, it.notes, start, if (!repeats) endExclusive else null, if (!repeats) null else "P${days}D", true, "UTC", rrule, ex, it.tentative, extra)
         }
         val startDt = LocalDateTime.of(it.date, it.time).atZone(zone)
         val endDt = when {
@@ -151,14 +164,16 @@ object SyncLogic {
         val startMs = startDt.toInstant().toEpochMilli()
         val endMs = endDt.toInstant().toEpochMilli().coerceAtLeast(startMs + 60_000)
         val secs = (endMs - startMs) / 1000
-        return RowValues(it.title, it.notes, startMs, if (rrule == null) endMs else null, if (rrule == null) null else "PT${secs}S", false, zone.id, rrule, ex, it.tentative)
+        return RowValues(it.title, it.notes, startMs, if (!repeats) endMs else null, if (!repeats) null else "PT${secs}S", false, zone.id, rrule, ex, it.tentative, extra)
     }
 
     /** Reads a row into the calendar fields of an item, keeping everything else from [base]. */
     fun fromRow(row: CalRow, base: Item, zone: ZoneId, data: AppData, isNew: Boolean): Item {
         val hints = parseHints(row.description, data)
-        val repeat = Recurrence.fromRRule(row.rrule) ?: Repeat()
-        val exDates = parseExDates(row.exdate, row.allDay, zone)
+        // A smart repeat stays as it is when the phone still has the rule it was given: the row can't say it all.
+        val same = !isNew && base.repeat.needsDaysOff && row.rrule.orEmpty().removePrefix("RRULE:") == Recurrence.toRRule(base.repeat).orEmpty()
+        val repeat = hints.repeat ?: if (same) base.repeat else Recurrence.fromRRule(row.rrule) ?: Repeat()
+        val exDates = if (same) base.repeat.exDates else parseExDates(row.exdate, row.allDay, zone)
         var date: LocalDate
         var time: LocalTime?
         var endDate: LocalDate?
@@ -186,7 +201,7 @@ object SyncLogic {
         }
         val type = hints.type ?: if (isNew) guessType(row.title) else base.type
         val category = hints.category ?: if (isNew) guessCategory(row.title, data) else base.category
-        return base.copy(
+        return Recurrence.aligned(base.copy(
             title = row.title.trim().ifEmpty { "(no title)" },
             notes = hints.notes,
             date = date, time = time, endDate = endDate, endTime = endTime,
@@ -198,7 +213,7 @@ object SyncLogic {
             priority = hints.priority ?: base.priority,
             milestones = if (hints.dots.isNotEmpty()) hints.dots else base.milestones,
             reminders = if (row.reminders.isNotEmpty()) row.reminders.distinct().sorted() else base.reminders,
-        )
+        ), data.daysOff)
     }
 
     private fun guessType(title: String): ItemType {
@@ -234,6 +249,8 @@ object SyncLogic {
      * edited outside the app (Claude, or another calendar app); otherwise the app's version is pushed.
      */
     fun plan(data: AppData, rows: List<CalRow>, zone: ZoneId, now: Long): SyncPlan {
+        val off = data.daysOff
+        val far = until(Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
         val itemsById = data.items.associateBy { it.id }
         val rowsById = rows.associateBy { it.eventId }
         val newItems = ArrayList<Pair<Long, Item>>()
@@ -278,7 +295,7 @@ object SyncLogic {
                     var created = fromRow(row, base, zone, data, isNew = true)
                     val hints = parseHints(row.description, data)
                     if (hints.fromClaude) created = created.copy(source = Source.CLAUDE)
-                    created = created.copy(sync = SyncMeta(row.eventId, signatureHash(created)))
+                    created = created.copy(sync = SyncMeta(row.eventId, signatureHash(created, off, far)))
                     newItems += row.eventId to created
                     if (hints.focus) focus += created.date to created.id
                     clean += row.eventId to created.id
@@ -298,7 +315,7 @@ object SyncLogic {
                 }
                 row.dirty -> {
                     val updated = fromRow(row, item, zone, data, isNew = false)
-                    val withMeta = updated.copy(updatedAt = now, sync = SyncMeta(row.eventId, signatureHash(updated)))
+                    val withMeta = updated.copy(updatedAt = now, sync = SyncMeta(row.eventId, signatureHash(updated, off, far)))
                     changed += withMeta
                     if (parseHints(row.description, data).focus) focus += withMeta.date to item.id
                     touched += item.id
@@ -313,7 +330,7 @@ object SyncLogic {
                         if (item.sync.eventId != null && rowsById.containsKey(item.sync.eventId)) delete += row.eventId
                         continue
                     }
-                    if (signatureHash(item) != item.sync.pushedHash) update += row.eventId to item
+                    if (signatureHash(item, off, far) != item.sync.pushedHash) update += row.eventId to item
                 }
             }
         }

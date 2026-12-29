@@ -154,8 +154,10 @@ data class ImportBundle(
     val warnings: List<String>,
     /** Each day's focus: an item of this code ("focus": true) or words of its own. */
     val focus: Map<LocalDate, DayFocus> = emptyMap(),
+    /** A birth date and chapters for the life grid. */
+    val life: Life? = null,
 ) {
-    val isEmpty: Boolean get() = items.isEmpty() && lists.isEmpty() && layers.isEmpty() && focus.isEmpty()
+    val isEmpty: Boolean get() = items.isEmpty() && lists.isEmpty() && layers.isEmpty() && focus.isEmpty() && life == null
 }
 
 @Suppress("UNCHECKED_CAST")
@@ -173,7 +175,9 @@ object ImportCode {
         if (it.repeat.isRepeating) {
             put("repeat", it.repeat.freq.name.lowercase())
             if (it.repeat.interval > 1) put("every", it.repeat.interval)
-            if (it.repeat.byDays.isNotEmpty()) put("days", it.repeat.byDays.map { d -> dayCodes[d - 1] })
+            SmartWords.rule(it.repeat, it.date)?.let { on -> put("on", on) }
+            if (it.repeat.holiday != HolidayRule.KEEP) put("holidays", it.repeat.holiday.name.lowercase())
+            if (it.repeat.byDays.isNotEmpty() && it.repeat.freq == Freq.WEEKLY) put("days", it.repeat.byDays.map { d -> dayCodes[d - 1] })
             if (it.repeat.until != null) put("until", Dates.dateStr(it.repeat.until))
         }
         if (it.tentative) put("tentative", true)
@@ -234,10 +238,13 @@ object ImportCode {
             val days = (m["days"] as? List<Any?>).orEmpty().mapNotNull { (it as? String)?.uppercase()?.take(2)?.let { c -> dayCodes.indexOf(c).takeIf { i -> i >= 0 }?.plus(1) } }
             val type = when ((m["type"] as? String)?.lowercase()) { "task" -> ItemType.TASK; "note" -> ItemType.NOTE; else -> ItemType.EVENT }
             val end = Dates.parseDate(str(m, "end", "endDate"))?.takeIf { it >= date }
-            Item(
+            val plain = Repeat(freq, ((m["every"] as? Number)?.toInt() ?: 1).coerceAtLeast(1), if (freq == Freq.WEEKLY) days.sorted() else emptyList(), Dates.parseDate(str(m, "until")))
+            val on = (m["on"] as? String)?.let { w -> SmartWords.read(w, plain.copy(freq = Freq.MONTHLY)) } ?: plain
+            val rep = (m["holidays"] as? String)?.let { w -> SmartWords.holiday(w) }?.let { h -> if (on.isRepeating) on.copy(holiday = h) else on } ?: on
+            Recurrence.aligned(Item(
                 id = id, title = title, emoji = (m["emoji"] as? String).orEmpty(), type = type, category = cat(m["category"]),
                 date = date, time = Dates.parseTime(str(m, "time", "startTime")), endDate = end, endTime = Dates.parseTime(str(m, "endTime")),
-                repeat = Repeat(freq, ((m["every"] as? Number)?.toInt() ?: 1).coerceAtLeast(1), if (freq == Freq.WEEKLY) days.sorted() else emptyList(), Dates.parseDate(str(m, "until"))),
+                repeat = rep,
                 tentative = m["tentative"] == true, notes = str(m, "notes", "description").orEmpty(),
                 milestones = (m["dots"] as? List<Any?> ?: m["milestones"] as? List<Any?>).orEmpty().mapNotNull { d ->
                     val dm = d as? Map<String, Any?> ?: return@mapNotNull null
@@ -247,7 +254,7 @@ object ImportCode {
                 reminders = (m["remind"] as? List<Any?>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.filter { it >= 0 },
                 source = Source.CLAUDE, createdAt = now, updatedAt = now,
                 priority = Priority.parse(m["priority"]) ?: Priority.NONE,
-            )
+            ), data.daysOff)
         }
         val lists = (root["lists"] as? List<Any?>).orEmpty().mapNotNull { raw ->
             val m = raw as? Map<String, Any?> ?: return@mapNotNull null
@@ -273,7 +280,10 @@ object ImportCode {
             val title = (m["title"] as? String)?.trim().orEmpty().ifEmpty { return@mapNotNull null }
             LayerEntry(Defaults.newId(), kind, title, date, Dates.parseDate(str(m, "end", "endDate"))?.takeIf { it >= date }, (m["note"] as? String).orEmpty())
         }
-        return ImportBundle(items, lists, layers, warnings.distinct(), focus)
+        val life = Codec.lifeFromMap(root["life"] as? Map<String, Any?>).takeIf { it.birth != null || it.chapters.isNotEmpty() }?.let { l ->
+            l.copy(chapters = l.chapters.mapIndexed { i, c -> if (((root["life"] as Map<String, Any?>)["chapters"] as? List<Any?>)?.any { (it as? Map<String, Any?>)?.get("name") == c.name && it["color"] != null } == true) c else c.copy(color = LifeGrid.COLORS[i % LifeGrid.COLORS.size]) })
+        }
+        return ImportBundle(items, lists, layers, warnings.distinct(), focus, life)
     }
 
     /**

@@ -133,7 +133,7 @@ object Speech {
     fun alreadyThere(data: AppData, t: SpokenTask): Boolean {
         val key = plain(t.savedTitle)
         if (t.listId != null) return data.list(t.listId)?.tasks?.any { !it.done && plain(it.text) == key } == true
-        return data.items.any { plain(it.title) == key && Recurrence.occurrences(it, t.date, t.date).isNotEmpty() }
+        return data.items.any { plain(it.title) == key && Recurrence.occurrences(it, t.date, t.date, data.daysOff).isNotEmpty() }
     }
 
     private fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
@@ -921,7 +921,7 @@ object Speech {
             val asked = t.indices.any { low(it) in REMIND && (low(it) != "remind" || low(it + 1) == "me") }
             val listId = readList()
             val rel = readRelative()
-            val repeatRead = readRepeat()
+            val repeatRead = readSmartRepeat()
             val lasts = readLength()
             val firstWord = t.indices.firstOrNull { low(it) != null }
             var hit = findDate()
@@ -1110,6 +1110,62 @@ object Speech {
         }
 
         // ---- repeats
+
+        /** "last working day of every month", "every 2nd Saturday", "every working day", with "except holidays" after any of them. */
+        private fun readSmartRepeat(): Pair<Repeat, (LocalTime?) -> LocalDate>? {
+            val off = data.daysOff
+            fun ord(i: Int): Int? = when (low(i)) { "first" -> 1; "second" -> 2; "third" -> 3; "fourth" -> 4; "last" -> -1; else -> ordinal(low(i))?.takeIf { it <= 5 } }
+            /** The day named from [i], and where its words end. */
+            fun named(i: Int): Pair<Repeat, Int>? {
+                val n = ord(i) ?: return null
+                val m = Repeat(Freq.MONTHLY)
+                if (low(i + 1) in setOf("working", "business") && low(i + 2) == "day") return m.copy(monthRule = MonthRule.WORKDAY, nth = n) to i + 2
+                WEEKDAYS[low(i + 1)]?.let { return m.copy(monthRule = MonthRule.WEEKDAY, nth = n, byDays = listOf(it.value)) to i + 1 }
+                if (n == -1 && low(i + 1) == "day") return m.copy(monthRule = MonthRule.LAST_DAY) to i + 1
+                return null
+            }
+            fun month(i: Int) = low(i) in setOf("month", "mahine", "mahina")
+            fun holidays(r: Repeat): Repeat {
+                for (i in t.indices) {
+                    if (low(i) !in setOf("except", "skip", "skipping", "excluding", "not")) continue
+                    var j = i + 1
+                    while (low(j) in setOf("on", "the", "any", "my", "all", "office", "public")) j++
+                    if (low(j) in setOf("holiday", "holidays")) { use(i, j, true); if (low(i - 1) in setOf("but", "and")) use(i - 1, i - 1, true); return r.copy(holiday = HolidayRule.SKIP) }
+                }
+                return r
+            }
+            fun first(r: Repeat): (LocalTime?) -> LocalDate = { tm ->
+                val from = maxOf(today, day)
+                val x = Recurrence.aligned(Item("x", "x", date = from, repeat = r), off)
+                val days = Recurrence.startDates(x, from, from.plusMonths(14), off)
+                days.firstOrNull { it > today || tm == null || tm > now.toLocalTime() } ?: x.date
+            }
+            for (i in t.indices) {
+                if (low(i) in EVERY && low(i + 1) in setOf("working", "business") && low(i + 2) in setOf("day", "days")) {
+                    use(i, i + 2, true); usePrep(i); val r = holidays(Repeat(Freq.DAILY, holiday = HolidayRule.SKIP)); return r to first(r)
+                }
+                if (low(i) in EVERY && low(i + 1) != null) {
+                    named(i + 1)?.let { (r, e) ->
+                        if (r.monthRule == MonthRule.LAST_DAY && !(low(e + 1) == "of")) return@let
+                        var to = e
+                        if (low(to + 1) in setOf("of", "in")) { var j = to + 2; if (low(j) in setOf("the", "each", "every")) j++; if (month(j)) to = j else return@let }
+                        use(i, to, true); usePrep(i); val x = holidays(r); return x to first(x)
+                    }
+                    if (month(i + 1)) {
+                        var j = i + 2
+                        if (low(j) == "on") j++
+                        if (low(j) == "the") j++
+                        named(j)?.let { (r, e) -> use(i, e, true); val x = holidays(r); return x to first(x) }
+                    }
+                }
+                named(i)?.let { (r, e) ->
+                    if (low(e + 1) in setOf("of", "in") && low(e + 2) in EVERY && month(e + 3)) { use(i, e + 3, true); usePrep(i); val x = holidays(r); return x to first(x) }
+                }
+            }
+            val plain = readRepeat() ?: return null
+            val withRule = holidays(plain.first)
+            return if (withRule == plain.first) plain else withRule to { tm -> plain.second(tm).let { d -> if (off.isHoliday(d)) first(withRule)(tm) else d } }
+        }
 
         private fun readRepeat(): Pair<Repeat, (LocalTime?) -> LocalDate>? {
             fun next(days: List<Int>): (LocalTime?) -> LocalDate = { tm ->
